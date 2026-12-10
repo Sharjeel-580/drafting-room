@@ -937,8 +937,8 @@ function renderLanding() {
           <span class="ic">🎯</span><b>Team Owner</b>
           <small>Apni team join karke players pick karo</small></button>
         <button class="choice" id="watchBtn">
-          <span class="ic">👀</span><b>Watch Live</b>
-          <small>Players aur dekhne walon ke liye — drafting live dekho</small></button>
+          <span class="ic">🔴</span><b>For Live Auction</b>
+          <small>Audience ke liye — drafting live dekho, squads aur saare players bhi</small></button>
       </div>
       <div class="steps mt">
         <div><b>1️⃣</b>Code dalo</div>
@@ -1276,8 +1276,16 @@ function renderLobby() {
       👥 <b>Room khali hai — sab tum add karo ge.</b> Sirf ek team hai, <b>➕ New team add karo</b> se baqi teams banao aur naam likho,
       aur <b>Players</b> section se apni list paste karke import karo (ya ek ek karke add karo).
       Chaho to wahan se PSL default pool bhi laga sakte ho.</div>` : ""}
+    ${spectator ? `<div class="card" style="text-align:center">
+      <div style="font-size:30px">🔴</div>
+      <h3>Tum live drafting dekh rahe ho</h3>
+      <p class="sub small">Drafting start hote hi har team ki bari ka animated banner,
+      pick par firework aur "Picked by" yahin aayega. Neeche teams, squads aur
+      saare players dekh sakte ho.</p></div>
+      ${allPlayersHtml()}` : ""}
     ${isHost ? adminPanelHtml("lobby") : ""}
     ${isHost ? hostSetupHtml() : ""}`;
+  bindAllPlayersSearch();
   app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => onPickClick(b.dataset.pick));
   const ck = $("#confirmKey");
   if (ck) ck.onclick = () => {
