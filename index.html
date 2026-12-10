@@ -255,6 +255,17 @@
     animation: namePulse 1.6s ease-in-out infinite; }
   @keyframes namePulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.045); } }
   .turnbanner .tsub { font-size: 13.5px; opacity: .92; margin-top: 3px; font-weight: 700; }
+  .netpill { display: inline-block; border-radius: 999px; padding: 3px 11px;
+    font-size: 12px; font-weight: 900; color: #fff; }
+  .netpill.on { background: #16a34a; } .netpill.off { background: #c8102e; }
+  .activity .item { padding: 7px 0; border-bottom: 1px solid var(--border);
+    font-size: 14.5px; font-weight: 700; }
+  .activity .item:first-child { font-size: 16px; }
+  body.cleanmode .hideclean { display: none !important; }
+  body.cleanmode .turnbanner .tname-big { font-size: 44px; }
+  body.cleanmode .soldflash .big { font-size: 52px; }
+  body.cleanmode .soldflash .to { font-size: 30px; }
+  .countchips { display: flex; flex-wrap: wrap; gap: 7px; }
   .watchtag {
     display: inline-block; background: #2b2b3a; color: #fff; border-radius: 999px;
     padding: 4px 12px; font-size: 12px; font-weight: 800; letter-spacing: .5px;
@@ -463,7 +474,7 @@ function shareTeamWhatsApp(t) {
 }
 let db = null, roomRef = null, serverOffset = 0;
 let tickInt = null, aiInt = null, lastTickSec = -1, flashUntil = 0, flashData = null;
-let lastSaleKey = null, lastTurnKey = null;
+let lastSaleKey = null, lastTurnKey = null, lastPickReqId = null;
 
 function genTeamKey() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -643,7 +654,21 @@ function canPick(teamId, player) {
 }
 function applyPick(teamId, playerId) {
   const t = room.teams[teamId], pl = room.players[playerId];
+  if (pl && pl.status === "sold") {
+    toast("⚠️ " + pl.name + " pehle hi pick ho chuka hai — dobara pick nahi ho sakta");
+    return false;
+  }
   if (!canPick(teamId, pl)) return false;
+  const entryNow = currentPickEntry();
+  room.pickHistory = room.pickHistory || [];
+  if (!room.pickHistory.some(h => h.playerId === pl.id)) {
+    room.pickHistory.push({
+      n: room.auction.pickIndex + 1, teamId: t.id, teamName: t.name,
+      playerId: pl.id, playerName: pl.name,
+      round: entryNow ? (entryNow.label || entryNow.category) : pl.category,
+      price: pl.base, t: Date.now()
+    });
+  }
   t.purseLeft = Math.round((t.purseLeft - pl.base) * 100) / 100;
   t.squad = t.squad || {}; t.squad[pl.id] = pl.base;
   if (!pl.local) t.overseas++;
@@ -668,7 +693,9 @@ function applyPick(teamId, playerId) {
 function requestPick(playerId) {
   if (!myTeamId) return;
   if (mode === "solo" || isHost) { applyPick(myTeamId, playerId); return; }
-  roomRef.child("pickRequest").set({ teamId: myTeamId, playerId, t: Date.now() });
+  roomRef.child("pickRequest").set({ teamId: myTeamId, playerId,
+    pickId: clientId + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+    t: Date.now() });
   toast("Pick bhej di…");
 }
 function bestAutoPick(teamId) {
@@ -813,13 +840,84 @@ function placePass(teamId) {
   roomRef.child("auction/passedBy/" + teamId).set(true);
 }
 /* Commit helpers: solo renders locally; room host writes state paths */
-function commitAll() {
-  if (mode === "solo") { render(); return; }
-  if (!isHost || !roomRef) return;
-  roomRef.update({
+let isOnline = navigator.onLine, pendingSync = false;
+function saveLocal() {
+  if (mode !== "room" || !roomCode || !room) return;
+  try {
+    localStorage.setItem("dr_local_" + roomCode, JSON.stringify({
+      room, version: room.version || 0, pending: pendingSync, t: Date.now() }));
+  } catch (e) { /* storage full — ignore */ }
+}
+function loadLocal(code) {
+  try {
+    const raw = localStorage.getItem("dr_local_" + code);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function roomPayload() {
+  return {
     status: room.status, settings: room.settings, teams: room.teams,
     players: room.players, auction: room.auction, log: room.log,
-    lastSale: room.lastSale || null, adminKey: room.adminKey || null
+    lastSale: room.lastSale || null, adminKey: room.adminKey || null,
+    pickHistory: room.pickHistory || [],
+    version: room.version || 0, adminConfirmed: true,
+    confirmedAt: Date.now(), confirmedBy: clientId
+  };
+}
+function commitAll() {
+  if (mode === "solo") { render(); return; }
+  if (!isHost || !roomRef) { saveLocal(); return; }
+  room.version = (room.version || 0) + 1;
+  pendingSync = !isOnline;
+  saveLocal();
+  if (!isOnline) { updateNetPill(); return; }
+  const v = room.version, payload = roomPayload();
+  roomRef.transaction(cur => {
+    if (cur && (cur.version || 0) >= v) return; // purana/duplicate — upload nahi
+    return Object.assign({}, cur || {}, payload);
+  }, (err, committed) => {
+    if (committed) { pendingSync = false; saveLocal(); updateNetPill(); }
+  });
+}
+function syncPending() {
+  if (!isHost || !roomRef || !room || !pendingSync) return;
+  const local = loadLocal(roomCode);
+  if (local && local.room && (local.version || 0) > (room.version || 0))
+    room = normalizeRoom(local.room);
+  const v = room.version || 0, payload = roomPayload();
+  roomRef.transaction(cur => {
+    if (cur && (cur.version || 0) >= v) return; // server par naya confirmed hai
+    return Object.assign({}, cur || {}, payload); // admin confirmed priority
+  }, (err, committed) => {
+    pendingSync = false; saveLocal(); updateNetPill();
+    if (committed) toast("✅ Offline data server se sync ho gaya");
+  });
+}
+function updateNetPill() {
+  document.querySelectorAll(".netpill").forEach(el => {
+    el.className = "netpill " + (isOnline ? "on" : "off");
+    el.textContent = isOnline
+      ? (pendingSync ? "🟡 Sync ho raha hai…" : "🟢 Online")
+      : "🔴 Offline — data device par save hai";
+  });
+}
+function netPillHtml() {
+  return `<span class="netpill ${isOnline ? "on" : "off"}">${isOnline
+    ? (pendingSync ? "🟡 Sync ho raha hai…" : "🟢 Online")
+    : "🔴 Offline — data device par save hai"}</span>`;
+}
+function watchConnection() {
+  if (!db) return;
+  db.ref(".info/connected").on("value", snap => {
+    const was = isOnline;
+    isOnline = snap.val() === true;
+    updateNetPill();
+    if (isOnline && !was) {
+      toast("🟢 Internet wapas aa gaya");
+      syncPending();
+    } else if (!isOnline && was) {
+      toast("🔴 Internet gaya — drafting device par save ho rahi hai");
+    }
   });
 }
 function commitAuction() {
@@ -1090,11 +1188,34 @@ function normalizeRoom(r) {
 function attachRoom(code) {
   roomCode = code; mode = "room";
   roomRef = db.ref("rooms/" + code);
+  watchConnection();
+  const local = loadLocal(code);
+  if (local && local.room) {
+    room = normalizeRoom(local.room);
+    isHost = room.hostId === clientId;
+    pendingSync = !!local.pending;
+    const mySeat0 = teamList().find(t => t.ownerId === clientId);
+    myTeamId = mySeat0 ? mySeat0.id : null;
+    if (room.status === "lobby") { screen = "lobby"; renderLobby(); }
+    else if (room.status === "done") { screen = "results"; renderResults(); }
+    else { screen = "auction"; startLoops(); render(); }
+  }
   roomRef.on("value", snap => {
     const val = snap.val();
     if (!val) { toast("Room nahi mila — code check karo"); detachRoom(); renderLanding(); return; }
-    room = normalizeRoom(val);
-    isHost = room.hostId === clientId;
+    const serverVersion = val.version || 0;
+    const localSnap = loadLocal(code);
+    if (localSnap && localSnap.pending && (localSnap.version || 0) > serverVersion &&
+        localSnap.room && localSnap.room.hostId === clientId) {
+      room = normalizeRoom(localSnap.room); // admin confirmed local priority
+      isHost = true; pendingSync = true;
+      if (isOnline) syncPending();
+    } else {
+      room = normalizeRoom(val); // latest confirmed draft restore
+      isHost = room.hostId === clientId;
+      pendingSync = false;
+    }
+    saveLocal();
     if (isHost) localStorage.setItem("dr_last_room", JSON.stringify({
       code, name: room.settings.tournamentName || "", t: Date.now() }));
     const mySeat = teamList().find(t => t.ownerId === clientId);
@@ -1113,7 +1234,11 @@ function attachRoom(code) {
     if (isHost && val.pickRequest && room.settings.mode === "pick") {
       const pr = val.pickRequest;
       roomRef.child("pickRequest").set(null);
-      if (pr.teamId && pr.playerId) applyPick(pr.teamId, pr.playerId);
+      if (pr.pickId && pr.pickId === lastPickReqId) { /* duplicate — ignore */ }
+      else {
+        lastPickReqId = pr.pickId || null;
+        if (pr.teamId && pr.playerId) applyPick(pr.teamId, pr.playerId);
+      }
     }
     // Pick firework sab ki screen par (owners + audience)
     const ls = room.lastSale;
@@ -1612,7 +1737,10 @@ function bindHostSetup() {
     room.players = freshRoom(room.settings, DEFAULT_TEAMS, DEFAULT_PLAYERS).players;
     push(); toast("Default player pool lag gaya");
   };
-  $("#clearPlayers").onclick = () => { room.players = {}; push(); toast("Players hata diye"); };
+  $("#clearPlayers").onclick = () => {
+    if (!confirm("⚠️ Saare players hata dun? Ye wapas nahi aayenge.")) return;
+    room.players = {}; push(); toast("Players hata diye");
+  };
   $("#addPlayer").onclick = () => {
     const name = $("#npName").value.trim();
     if (!name) return toast("Player ka naam likho");
@@ -1757,6 +1885,56 @@ function squadHtml(team) {
       <span class="price">${fmt(x.price, room.settings.currency)}</span></li>`).join("")}</ul>`;
 }
 let lastAlertKey = null;
+function activityHtml() {
+  const items = (room.log || []).slice(0, 5);
+  if (!items.length) return "";
+  return `<div class="card activity hideclean"><h3>📡 Latest activity</h3>
+    ${items.map(l => `<div class="item">${esc(l.text)}</div>`).join("")}</div>`;
+}
+function countersHtml() {
+  const size = room.settings.mode === "pick" ? planSquadSize() : room.settings.squadMax;
+  const avail = {};
+  playerList().filter(pl => pl.status === "pending")
+    .forEach(pl => { avail[pl.category] = (avail[pl.category] || 0) + 1; });
+  return `<div class="card hideclean"><h3>🧮 Squad counter</h3>
+    <div class="countchips">${teamList().map(t =>
+      `<span class="pill" style="background:${t.color};color:#fff">
+        ${esc(t.name)} ${squadCount(t)}/${size}</span>`).join("")}</div>
+    <h3 class="mt">📦 Available players</h3>
+    <div class="countchips">${Object.entries(avail).map(([k, v]) =>
+      `<span class="pill pill-gold">${esc(k)}: ${v} baqi</span>`).join("") ||
+      `<span class="sub small">Koi player baqi nahi</span>`}</div></div>`;
+}
+function pickHistoryHtml() {
+  const hist = (room.pickHistory || []).slice().reverse();
+  if (!hist.length) return "";
+  return `<div class="card hideclean"><h3>🧾 Pick history (${hist.length})</h3>
+    <div class="logfeed">${hist.map(h =>
+      `<div class="item"><b>Pick #${h.n}</b> · ${esc(h.round)} ·
+       <b>${esc(h.playerName)}</b> → ${esc(h.teamName)} ·
+       ${fmt(h.price, room.settings.currency)}</div>`).join("")}</div></div>`;
+}
+function audienceToolsHtml() {
+  return `<div class="card hideclean" style="padding:12px 16px">
+    <div class="hostbar">
+      <button id="cleanBtn">${document.body.classList.contains("cleanmode")
+        ? "🖥️ Normal display" : "🖥️ Clean display"}</button>
+      <button id="fsBtn">⛶ Full screen</button>
+    </div></div>`;
+}
+function bindAudienceTools() {
+  const cb = $("#cleanBtn");
+  if (cb) cb.onclick = () => {
+    document.body.classList.toggle("cleanmode");
+    auctionSig = ""; render();
+  };
+  const fb = $("#fsBtn");
+  if (fb) fb.onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen)
+      document.documentElement.requestFullscreen();
+  };
+}
 function upNextHtml() {
   const a = room.auction;
   if (!a.seq || room.status !== "live") return "";
@@ -1879,8 +2057,11 @@ function renderPickDraft() {
   app.innerHTML = `
     ${mode === "room" ? `<div class="card" style="padding:12px 18px">
       ${s.tournamentName ? `<b>🏆 ${esc(s.tournamentName)}</b> · ` : ""}<b>Room ${esc(roomCode)}</b> <span class="muted small">· 🎯 Drafting
-      ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span></div>` : ""}
+      ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span>
+      <span style="float:right">${netPillHtml()}</span></div>` : ""}
     ${flashing ? flashHtml() : ""}
+    ${activityHtml()}
+    ${audienceToolsHtml()}
     ${a.awaitingNext && room.status === "live" ? `<div class="card" style="text-align:center">
       <div style="font-size:34px">⏳</div>
       <h3>${isHost ? "Pick ho gayi — jab tayyar ho, next pick start karo" :
@@ -1956,13 +2137,16 @@ function renderPickDraft() {
       <p class="sub small mt">Remaining: ${Object.entries(remainByCat)
         .map(([k, v]) => esc(k) + " " + v).join(" · ") || "none"}</p>
     </div>
-    ${allPlayersHtml()}
-    <div class="card"><h3>Pick log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
+    ${countersHtml()}
+    ${pickHistoryHtml()}
+    <div class="hideclean">${allPlayersHtml()}</div>
+    <div class="card hideclean"><h3>Pick log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
       </div>
     </div>`;
   bindAllPlayersSearch();
+  bindAudienceTools();
   const npb = $("#nextPickBtn"); if (npb) npb.onclick = hostNextPick;
   const elb2 = $("#exportLogBtn"); if (elb2) elb2.onclick = exportLogCsv;
   app.querySelectorAll("[data-pickplayer]").forEach(b =>
@@ -2017,8 +2201,11 @@ function renderAuction() {
   app.innerHTML = `
     ${mode === "room" ? `<div class="card" style="padding:12px 18px">
       ${s.tournamentName ? `<b>🏆 ${esc(s.tournamentName)}</b> · ` : ""}<b>Room ${esc(roomCode)}</b> <span class="muted small">· ${teamList().filter(t => t.ownerId).length} owners online
-      ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span></div>` : ""}
+      ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span>
+      <span style="float:right">${netPillHtml()}</span></div>` : ""}
     ${flashing ? flashHtml() : ""}
+    ${activityHtml()}
+    ${audienceToolsHtml()}
     ${cur ? `<div class="card">
       <div class="meta">${doneCount + 1}/${total} · ${catPill(cur.category)} ${esc(cur.role)} ·
         ${cur.local ? "🇵🇰 Local" : "🌍 International"}${a.round === 2 ? " · 🔁 Round 2" : ""}
@@ -2121,6 +2308,7 @@ function adminPanelHtml(context) {
       <button id="pauseBtn">${room.status === "paused" ? "▶️ Resume" : "⏸️ Pause"}</button>
       <button id="skipBtn">${s.mode === "pick" ? "⏭️ Skip pick" : "⏭️ Skip player"}</button>
       <button id="undoBtn" ${room.lastSale ? "" : "disabled"}>${s.mode === "pick" ? "↩️ Undo last pick" : "↩️ Undo last sale"}</button>
+      <button id="admTimerStart">⏱️ Timer start karo</button>
       <button id="admTimer">⏱️ +10 sec</button>
       <button id="admTimerReset">🔄 Timer reset</button>
       <button id="endBtn">🏁 End drafting</button>
@@ -2297,6 +2485,15 @@ function bindAdminPanel() {
   app.querySelectorAll("[data-aitoggle]").forEach(b => b.onclick = () => adminToggleAI(b.dataset.aitoggle));
   const anp = $("#admNextPick"); if (anp) anp.onclick = hostNextPick;
   const tm = $("#admTimer"); if (tm) tm.onclick = adminAddTime;
+  const tms = $("#admTimerStart");
+  if (tms) tms.onclick = () => {
+    const sec = room.settings.timerSec > 0 ? room.settings.timerSec : 30;
+    room.auction.timerEndsAt = nowMs() + sec * 1000;
+    room.status = "live";
+    addLog("⏱️ Admin ne pick timer start kiya (" + sec + " sec)", "info");
+    auctionSig = ""; commitAll(); render();
+    toast("⏱️ Timer start — " + sec + " sec");
+  };
   const tr = $("#admTimerReset"); if (tr) tr.onclick = adminResetTimer;
   const r2 = $("#admRound2Toggle"); if (r2) r2.onclick = adminToggleRound2;
   const ub = $("#admUnsoldBack"); if (ub) ub.onclick = adminUnsoldBack;
@@ -2423,6 +2620,7 @@ function hostSkip() {
   settleCurrent();
 }
 function hostUndo() {
+  if (!confirm("⚠️ Aakhri pick undo kar dun? Player wapas pool mein chala jayega.")) return;
   const ls = room.lastSale;
   if (!ls) return;
   const team = room.teams[ls.teamId], p = room.players[ls.playerId];
@@ -2443,6 +2641,7 @@ function hostUndo() {
   toast("Last " + (wasPick ? "pick" : "sale") + " undo ho gayi");
 }
 function hostEnd() {
+  if (!confirm("⚠️ Drafting khatam kar dun? Final squads lock ho jayenge.")) return;
   room.status = "done"; room.auction.currentPlayerId = null;
   addLog("🏁 Drafting ended by host", "info");
   commitAll(); showResults();
@@ -2460,10 +2659,14 @@ function renderResults() {
   app.innerHTML = `
     <div class="hero">
       <div class="eyebrow">${s.tournamentName ? "🏆 " + esc(s.tournamentName) + " · " : ""}DRAFTING COMPLETE</div>
-      <h1>🏆 Final squads ready!</h1>
-      <p>${sold.length} players sold · ${unsold.length} unsold
+      <h1>🏆 Draft complete — final squads!</h1>
+      <p>Saare rounds mukammal · ${sold.length} players picked · ${unsold.length} unsold
       ${mode === "room" ? "· Room " + esc(roomCode) : ""}</p>
+      <p><span class="netpill on">🔒 Final squads lock hain</span> ${netPillHtml()}</p>
     </div>
+    ${countersHtml()}
+    ${pickHistoryHtml()}
+    ${activityHtml()}
     ${sold.length ? `<div class="card"><h3>💰 Most expensive buys</h3>
       <ul class="squadlist">${sold.slice(0, 5).map(p => `
         <li><span><b>${esc(p.name)}</b> <span class="muted small">→ ${esc(room.teams[p.soldTo] ? room.teams[p.soldTo].name : "")}</span></span>
@@ -2491,11 +2694,19 @@ function renderResults() {
       <button class="btn btn-dark" id="exportSquadsBtn">📤 Squads CSV export</button>
       <button class="btn btn-white" id="printBtn">🖨️ Print / PDF</button>
       <button class="btn btn-dark" id="homeBtn">🏠 Home</button>
+      ${isHost ? `<button class="btn btn-white" id="unlockBtn">🔓 Admin: squads unlock karo</button>` : ""}
     </div>`;
   $("#copySummary").onclick = () => copyText(summaryText(), "Summary copy ho gayi");
   $("#exportSquadsBtn").onclick = exportSquadsCsv;
   $("#printBtn").onclick = () => window.print();
   $("#homeBtn").onclick = () => { detachRoom(); renderLanding(); };
+  const ub = $("#unlockBtn");
+  if (ub) ub.onclick = () => {
+    if (!confirm("⚠️ Squads unlock kar dun? Drafting dobara khul jayegi.")) return;
+    room.status = "paused";
+    addLog("🔓 Admin ne final squads unlock kiye", "info");
+    commitAll(); screen = "auction"; render();
+  };
 }
 function summaryText() {
   const s = room.settings;
