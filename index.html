@@ -306,13 +306,19 @@ const DEFAULT_PLAYERS = [
   ["Gudakesh Motie","Silver","Bowl",0,0.4],["Dominic Drakes","Silver","AR",0,0.4],
   ["Laurie Evans","Silver","WK",0,0.4],["Luke Wood","Silver","Bowl",0,0.4],
   ["Olly Stone","Silver","Bowl",0,0.4],["Faisal Akram","Silver","Bowl",1,0.3],
-  ["Hunain Shah","Silver","Bowl",1,0.3],["Ubaid Shah","Silver","Bowl",1,0.3]
+  ["Hunain Shah","Silver","Bowl",1,0.3],["Ubaid Shah","Silver","Bowl",1,0.3],
+  ["Ali Raza","Emerging","Bowl",1,0.3],["Maaz Sadaqat","Emerging","AR",1,0.3],
+  ["Shamyl Hussain","Emerging","Bat",1,0.3],["Saad Baig","Emerging","WK",1,0.3],
+  ["Shahzaib Khan","Emerging","Bat",1,0.2],["Arbaz Khan","Emerging","Bowl",1,0.2],
+  ["Mohammad Salman","Emerging","AR",1,0.2],["Fawad Ali","Emerging","Bowl",1,0.2],
+  ["Ahmed Hussain","Emerging","Bat",1,0.2],["Obaid Shahid","Emerging","AR",1,0.2]
 ];
 const DEFAULT_SETTINGS = {
   purse: 50, squadMax: 16, squadMin: 11, overseasMax: 8,
   timerSec: 15, currency: "Cr", aiFill: true, unsoldRound: true, mode: "pick",
   draftRounds: [ { category: "Platinum", picks: 1 }, { category: "Diamond", picks: 2 },
-    { category: "Gold", picks: 3 }, { category: "Silver", picks: 6 } ]
+    { category: "Gold", picks: 3 }, { category: "Silver", picks: 4 },
+    { category: "Emerging", picks: 2 } ]
 };
 
 /* ---------------- Utilities ---------------- */
@@ -1090,7 +1096,7 @@ function hostSetupHtml() {
   <details class="card" ${s.mode === "pick" ? "open" : ""}>
     <summary>🎯 Drafting rounds — category aur picks (admin)</summary>
     <p class="sub small mb">PSL style: pehle pehle round ki category se har team bari bari
-    player uthayegi, phir agla round. Maslan <b>Platinum ×1 → Diamond ×2 → Gold ×3 → Silver ×6</b>.
+    player uthayegi, phir agla round. Maslan <b>Platinum ×1 → Diamond ×2 → Gold ×3 → Silver ×4 → Emerging ×2</b>.
     Category ka naam players wali category se bilkul same likho.</p>
     <datalist id="catList">${[...new Set(playerList().map(pl => pl.category))]
       .map(c => `<option value="${esc(c)}">`).join("")}</datalist>
@@ -1362,7 +1368,7 @@ function fallbackCopy(text, msg) {
 /* ---------------- Auction screen ---------------- */
 function catPill(cat) {
   const cls = { Platinum: "pill-plat", Diamond: "pill-dia", Gold: "pill-gold",
-    Silver: "pill-silver" }[cat] || "pill-custom";
+    Silver: "pill-silver", Emerging: "pill-emerging" }[cat] || "pill-custom";
   return `<span class="pill ${cls}">${esc(cat)}</span>`;
 }
 function squadHtml(team) {
