@@ -225,11 +225,36 @@
   details.card summary { cursor: pointer; font-weight: 800; font-size: 16px; list-style: none; }
   details.card summary::-webkit-details-marker { display: none; }
   .soldflash {
-    text-align: center; padding: 26px 10px; border-radius: 16px; margin-bottom: 14px;
-    background: linear-gradient(145deg, var(--green-deep), var(--green)); color: #fff;
+    position: relative; overflow: hidden; text-align: center;
+    padding: 30px 10px; border-radius: 18px; margin-bottom: 14px; color: #fff;
+    background: linear-gradient(145deg, var(--green-deep), var(--green));
+    box-shadow: 0 12px 30px rgba(4,61,30,.35);
   }
-  .soldflash .big { font-size: 30px; font-weight: 900; }
-  .soldflash .to { font-size: 17px; color: #d9ecdd; margin-top: 4px; }
+  .soldflash .big { font-size: 34px; font-weight: 900; letter-spacing: .5px;
+    animation: popIn .45s cubic-bezier(.2,1.6,.4,1) both; position: relative; z-index: 2; }
+  .soldflash .to { font-size: 19px; font-weight: 800; color: #fff; margin-top: 6px;
+    animation: spinIn .8s cubic-bezier(.2,1.4,.4,1) both; position: relative; z-index: 2; }
+  .soldflash .by { font-size: 15px; color: var(--yellow); font-weight: 900; margin-top: 4px;
+    animation: popIn .6s .15s cubic-bezier(.2,1.6,.4,1) both; position: relative; z-index: 2; }
+  @keyframes popIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes spinIn { from { transform: rotateY(540deg) scale(.5); opacity: 0; }
+    to { transform: rotateY(0) scale(1); opacity: 1; } }
+  .fw { position: absolute; left: 50%; top: 55%; width: 7px; height: 7px;
+    border-radius: 50%; pointer-events: none; z-index: 1;
+    animation: burst 1.15s ease-out both; }
+  @keyframes burst {
+    0% { transform: translate(0,0) scale(1); opacity: 1; }
+    70% { opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(.25); opacity: 0; } }
+  .turnbanner { border-radius: 16px; padding: 16px; margin-bottom: 14px; color: #fff;
+    text-align: center; box-shadow: 0 10px 24px rgba(0,0,0,.22); }
+  .turnbanner.animate { animation: turnIn .55s cubic-bezier(.2,1.5,.4,1) both; }
+  @keyframes turnIn { from { transform: translateY(-16px) scale(.92); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; } }
+  .turnbanner .tname-big { font-size: 27px; font-weight: 900; line-height: 1.15;
+    animation: namePulse 1.6s ease-in-out infinite; }
+  @keyframes namePulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+  .turnbanner .tsub { font-size: 13.5px; opacity: .92; margin-top: 3px; font-weight: 700; }
   .watchtag {
     display: inline-block; background: #2b2b3a; color: #fff; border-radius: 999px;
     padding: 4px 12px; font-size: 12px; font-weight: 800; letter-spacing: .5px;
@@ -438,6 +463,7 @@ function shareTeamWhatsApp(t) {
 }
 let db = null, roomRef = null, serverOffset = 0;
 let tickInt = null, aiInt = null, lastTickSec = -1, flashUntil = 0, flashData = null;
+let lastSaleKey = null, lastTurnKey = null;
 
 function genTeamKey() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -625,8 +651,8 @@ function applyPick(teamId, playerId) {
     pickIndex: room.auction.pickIndex };
   addLog("🎯 " + t.name + " ne " + pl.name + " pick kiya (" +
     fmt(pl.base, room.settings.currency) + ")", "sold");
-  flashData = { big: "🎯 PICKED!", to: pl.name + " → " + t.name };
-  flashUntil = Date.now() + 1200; sndSold();
+  flashData = { big: "🎆 PICKED!", to: pl.name, by: t.name, color: t.color };
+  flashUntil = Date.now() + 2200; sndSold();
   room.auction.pickIndex++;
   room.auction.turnTeamId = null;
   auctionSig = ""; commitAll(); render();
@@ -682,7 +708,7 @@ function settleCurrent() {
     cur.status = "sold"; cur.soldTo = team.id; cur.soldPrice = a.currentBid;
     room.lastSale = { playerId: cur.id, teamId: team.id, price: a.currentBid };
     addLog("🔨 " + cur.name + " → " + team.name + " for " + fmt(a.currentBid, curLabel), "sold");
-    flashData = { big: "🔨 SOLD!", to: cur.name + " → " + team.name + " · " + fmt(a.currentBid, curLabel) };
+    flashData = { big: "🎆 SOLD!", to: cur.name + " · " + fmt(a.currentBid, curLabel), by: team.name, color: team.color };
     sndSold();
   } else {
     cur.status = "unsold";
@@ -1053,6 +1079,20 @@ function attachRoom(code) {
       const pr = val.pickRequest;
       roomRef.child("pickRequest").set(null);
       if (pr.teamId && pr.playerId) applyPick(pr.teamId, pr.playerId);
+    }
+    // Pick firework sab ki screen par (owners + audience)
+    const ls = room.lastSale;
+    const lsKey = ls ? ls.playerId + ":" + ls.teamId + ":" + (ls.pickIndex ?? "") : "";
+    if (ls && lsKey !== lastSaleKey) {
+      const first = lastSaleKey === null;
+      lastSaleKey = lsKey;
+      if (!first && !isHost) {
+        const pl = room.players[ls.playerId], t = room.teams[ls.teamId];
+        if (pl && t) {
+          flashData = { big: "🎆 PICKED!", to: pl.name, by: t.name, color: t.color };
+          flashUntil = Date.now() + 2200; sndSold();
+        }
+      }
     }
     // sale sounds/flash for non-host clients
     const top = room.log[0];
@@ -1673,6 +1713,26 @@ function squadHtml(team) {
     .map(x => `<li><span>${esc(x.p.name)} <span class="muted small">· ${esc(x.p.role)}${x.p.local ? "" : " · Intl"}</span></span>
       <span class="price">${fmt(x.price, room.settings.currency)}</span></li>`).join("")}</ul>`;
 }
+function flashHtml() {
+  if (!flashData) return "";
+  const colors = ["#ffd23f", "#ff5e7a", "#4fc3f7", "#7CFC9A", "#ff9f43", "#e879f9"];
+  let sparks = "";
+  for (let i = 0; i < 26; i++) {
+    const ang = (i / 26) * Math.PI * 2;
+    const dist = 90 + (i % 5) * 34;
+    sparks += `<span class="fw" style="background:${colors[i % colors.length]};
+      --dx:${Math.round(Math.cos(ang) * dist)}px;
+      --dy:${Math.round(Math.sin(ang) * dist * .62)}px;
+      animation-delay:${(i % 6) * 45}ms"></span>`;
+  }
+  return `<div class="soldflash" ${flashData.color ?
+      `style="background:linear-gradient(145deg, ${flashData.color}, var(--green-deep))"` : ""}>
+    ${sparks}
+    <div class="big">${esc(flashData.big)}</div>
+    <div class="to">${esc(flashData.to)}</div>
+    ${flashData.by ? `<div class="by">✅ Picked by ${esc(flashData.by)}</div>` : ""}
+  </div>`;
+}
 function allPlayersHtml() {
   const s = room.settings;
   const groups = {};
@@ -1735,6 +1795,9 @@ function renderPickDraft() {
   if (sig === auctionSig) return;
   auctionSig = sig;
   const entry = currentPickEntry();
+  const turnKeyNow = a.turnTeamId + ":" + a.pickIndex;
+  const turnChanged = lastTurnKey !== turnKeyNow;
+  setTimeout(() => { lastTurnKey = turnKeyNow; }, 50);
   const curCat = entry ? (entry.label || entry.category) : (a.category || "");
   const availAll = playerList().filter(pl => pl.status === "pending");
   const avail = roundPlayers(entry)
@@ -1746,8 +1809,13 @@ function renderPickDraft() {
     ${mode === "room" ? `<div class="card" style="padding:12px 18px">
       ${s.tournamentName ? `<b>🏆 ${esc(s.tournamentName)}</b> · ` : ""}<b>Room ${esc(roomCode)}</b> <span class="muted small">· 🎯 Drafting
       ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span></div>` : ""}
-    ${flashing ? `<div class="soldflash"><div class="big">${esc(flashData.big)}</div>
-      <div class="to">${esc(flashData.to)}</div></div>` : ""}
+    ${flashing ? flashHtml() : ""}
+    ${turnTeam ? `<div class="turnbanner ${turnChanged ? "animate" : ""}"
+        style="background:linear-gradient(145deg, ${turnTeam.color}, var(--green-deep))">
+        <div class="tsub">${myTurn ? "🎯 TUMHARI PICK HAI" : "🎯 AB PICK KI BARI"}</div>
+        <div class="tname-big">${esc(turnTeam.name)}</div>
+        <div class="tsub">${esc(curCat)} round · ${esc(turnTeam.ownerName || (turnTeam.isAI ? "AI Owner" : ""))}</div>
+      </div>` : ""}
     <div class="card">
       <div class="meta">${catPill(curCat)} Round · Pick ${(a.pickIndex || 0) + 1}/${totalPicks()}
         ${room.status === "paused" ? " · ⏸️ Paused" : ""}</div>
@@ -1869,8 +1937,7 @@ function renderAuction() {
     ${mode === "room" ? `<div class="card" style="padding:12px 18px">
       ${s.tournamentName ? `<b>🏆 ${esc(s.tournamentName)}</b> · ` : ""}<b>Room ${esc(roomCode)}</b> <span class="muted small">· ${teamList().filter(t => t.ownerId).length} owners online
       ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span></div>` : ""}
-    ${flashing ? `<div class="soldflash"><div class="big">${esc(flashData.big)}</div>
-      <div class="to">${esc(flashData.to)}</div></div>` : ""}
+    ${flashing ? flashHtml() : ""}
     ${cur ? `<div class="card">
       <div class="meta">${doneCount + 1}/${total} · ${catPill(cur.category)} ${esc(cur.role)} ·
         ${cur.local ? "🇵🇰 Local" : "🌍 International"}${a.round === 2 ? " · 🔁 Round 2" : ""}
