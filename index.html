@@ -8,10 +8,31 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   :root {
-    --green: #0a7a3d; --green-dark: #065c2d; --green-deep: #043d1e;
-    --yellow: #ffd23f; --bg: #eef4ee; --card: #ffffff; --ink: #14201a;
-    --muted: #6b7a70; --border: #dde7dd; --red: #c0392b; --amber: #f5a623;
+    --green: #0077ff; --green-dark: #0a2a6b; --green-deep: #050914;
+    --yellow: #ffd23f; --bg: #050914; --card: #0d1b33; --ink: #f2f7ff;
+    --muted: #9fb6d8; --border: rgba(0,170,255,.28); --red: #ff3355; --amber: #f5a623;
   }
+  body { background:
+    radial-gradient(700px 320px at 50% -120px, rgba(0,119,255,.22), transparent 62%),
+    radial-gradient(520px 260px at 100% 0, rgba(200,16,46,.16), transparent 60%),
+    linear-gradient(180deg, #050914, #02040a); background-attachment: fixed; }
+  input[type="text"], input[type="number"], input[type="date"], select, textarea {
+    background: #081426 !important; color: var(--ink) !important;
+    border-color: var(--border) !important; }
+  .btn-white { background: #12294d; color: var(--ink); border: 1.5px solid var(--border); }
+  .hostbar button { background: #12294d; color: var(--ink); }
+  .roomcode { background: linear-gradient(145deg, #0a1730, #123a7a);
+    border: 1px solid rgba(0,170,255,.4); color: #fff; }
+  .wizardsteps { display: flex; gap: 8px; margin-bottom: 14px; }
+  .wizardsteps div { flex: 1; text-align: center; padding: 10px 6px; border-radius: 12px;
+    background: #0d1b33; border: 1.5px solid var(--border); color: var(--muted);
+    font-size: 13px; font-weight: 800; }
+  .wizardsteps div.on { background: linear-gradient(135deg, #0077ff, #0a2a6b);
+    color: #fff; border-color: #38b6ff; }
+  .sharerow { display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+    padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .sharerow .grow { flex: 1 1 45%; min-width: 0; }
+  .sharerow .minibtn { flex: 1 1 30%; padding: 11px 6px; font-size: 13.5px; }
   body.dark {
     --green: #1fae5f; --green-dark: #128a4a; --green-deep: #0a2e1c;
     --bg: #0c1117; --card: #161e28; --ink: #eef4f0;
@@ -497,7 +518,7 @@ let myTeamId = null;              // seat I own (null = spectator / not picked)
 let isHost = false;
 let soloMode = "pick";   // solo: pick (drafting) | auction
 let pendingKeyTeamId = null; // lobby: team whose key is being entered
-let pendingAutoJoin = null;  // share link se aya owner: {teamId, key}
+let pendingAutoJoin = null, verifyShown = false;  // share link se aya owner: {teamId, key}
 let editingPlayerId = null;  // host: player edit ho raha hai
 function teamJoinLink(t) {
   const base = location.origin + location.pathname.replace(/admin\.html$/, "");
@@ -1078,7 +1099,7 @@ function renderLanding() {
       <p class="subtitle">The Road to Glory Begins Here</p>
       <p>${IS_ADMIN_PAGE
         ? "Room banao, tournament, teams, players, rounds aur live drafting yahan se chalao."
-        : "Apna access choose karo — admin, audience ya team owner."}</p>
+        : "Admin login karo ya live drafting dekho. Team owners apne share link se aayenge."}</p>
       <div class="catrow"><span>💎 Platinum</span><span>🔷 Diamond</span><span>🥇 Gold</span><span>🥈 Silver</span><span>🌱 Emerging</span></div>
     </div>
     ${firebaseReady() ? "" : `<div class="banner banner-warn">
@@ -1121,11 +1142,8 @@ function renderLanding() {
         <b>👑 ADMIN LOGIN</b>
         <small>Tournament, teams, players, rounds aur live drafting manage karo</small></button>
       <button class="accessbtn access-audience" id="audienceBtn">
-        <b>📺 LIVE AUDIENCE</b>
-        <small>Live drafting dekho — picks, squads, history, sab updates</small></button>
-      <button class="accessbtn access-owner" id="ownerBtn">
-        <b>🏏 TEAM OWNER</b>
-        <small>Apni team choose karo aur apni bari par players pick karo</small></button>
+        <b>🔴 WATCH LIVE</b>
+        <small>Audience ke liye — live drafting dekho, picks, squads, history, sab updates</small></button>
       <div id="audiencePanel" style="display:none">
         <h3 class="mt">📺 Live drafting dekho</h3>
         <label class="fld">Room code</label>
@@ -1135,21 +1153,6 @@ function renderLanding() {
           style="background:linear-gradient(135deg,#0077ff,#0a2a6b);color:#fff">
           🔴 Live drafting kholo</button>
       </div>
-      <div id="ownerPanel" style="display:none">
-        <h3 class="mt">🏏 Enter Your Team Name</h3>
-        <label class="fld">Room code</label>
-        <input type="text" id="joinCode" class="codeinput" placeholder="CODE" maxlength="6"
-          value="${esc(joinCode)}" autocomplete="off">
-        <button class="btn btn-dark mt" id="loadTeamsBtn">Teams lao</button>
-        <div id="ownerTeamBox" style="display:none">
-          <label class="fld">Apni team choose karo</label>
-          <select id="ownerTeamSelect" class="teamselect"></select>
-          <label class="fld">Tumhara naam</label>
-          <input type="text" id="ownerNameInput" placeholder="Owner ka naam">
-          <label class="fld">Team key (admin ne bheji hogi)</label>
-          <input type="text" id="ownerKeyInput" placeholder="Team key" autocomplete="off">
-          <button class="btn btn-green mt" id="ownerJoinBtn">✅ Apni team join karo</button>
-        </div>
       </div>`}
     </div>
     <div class="card">
@@ -1202,16 +1205,10 @@ function renderLanding() {
   });
   const adminBtn = $("#adminLoginBtn");
   if (adminBtn) adminBtn.onclick = () => { location.href = "admin.html"; };
-  const audBtn = $("#audienceBtn"), ownBtn = $("#ownerBtn");
+  const audBtn = $("#audienceBtn");
   if (audBtn) audBtn.onclick = () => {
     $("#audiencePanel").style.display = "block";
-    $("#ownerPanel").style.display = "none";
     $("#watchCode").focus();
-  };
-  if (ownBtn) ownBtn.onclick = () => {
-    $("#ownerPanel").style.display = "block";
-    $("#audiencePanel").style.display = "none";
-    $("#joinCode").focus();
   };
   const loadTeamsBtn = $("#loadTeamsBtn");
   if (loadTeamsBtn) loadTeamsBtn.onclick = async () => {
@@ -1377,19 +1374,14 @@ function attachRoom(code) {
       code, name: room.settings.tournamentName || "", t: Date.now() }));
     const mySeat = teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat ? mySeat.id : null;
-    if (mySeat) spectator = false;
-    if (pendingAutoJoin && !mySeat) {
+    if (mySeat) { spectator = false; verifyShown = false; }
+    if (pendingAutoJoin && !mySeat && !verifyShown) {
       const t = room.teams[pendingAutoJoin.teamId];
       const keyOk = t && String(pendingAutoJoin.key).toUpperCase() ===
         String(t.key || "").toUpperCase();
-      const teamId = pendingAutoJoin.teamId;
+      if (keyOk) { verifyShown = true; renderVerifyTeam(t); return; }
       pendingAutoJoin = null;
-      if (keyOk) {
-        spectator = false;
-        roomRef.child("teams/" + teamId).update({
-          ownerId: clientId, ownerName: myName || t.ownerName || "Owner",
-          isAI: false });
-      } else toast("❌ Team key ghalat hai — admin se sahi key lo");
+      toast("❌ Link ghalat hai — admin se sahi link lo");
     }
     if (room.settings.tournamentName)
       localStorage.setItem("dr_tournament_name", room.settings.tournamentName);
@@ -1523,6 +1515,75 @@ function hostStart() {
 }
 
 /* ---------------- Lobby ---------------- */
+let adminWizardStep = 1;
+function wizardHeaderHtml() {
+  return `<div class="wizardsteps">
+    <div class="${adminWizardStep === 1 ? "on" : ""}">1️⃣ Drafting details</div>
+    <div class="${adminWizardStep === 2 ? "on" : ""}">2️⃣ Owners ko links bhejo</div>
+  </div>`;
+}
+function shareStepHtml() {
+  const watch = location.origin + location.pathname + "?room=" + roomCode + "&watch=1";
+  return `<div class="card">
+    <h3 style="margin-top:0">📲 Owners ko un ka link bhejo</h3>
+    <p class="sub small">Har team ka apna link hai — <b>link hi us ki key hai</b>.
+    Owner link kholega, apni team ka naam likh kar verify karega, phir us ki drafting
+    screen khul jayegi.</p>
+    ${teamList().map(t => `<div class="sharerow">
+      <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
+      <div class="grow"><div class="tname">${esc(t.name)}</div>
+      <div class="owner">${t.ownerId ? "✅ " + esc(t.ownerName || "Owner join kar chuka") :
+        "⏳ Owner ka intezar"}</div></div>
+      <button class="minibtn" data-shareteam="${t.id}">📲 WhatsApp share</button>
+      <button class="minibtn" data-copylink="${t.id}">🔗 Link copy</button>
+    </div>`).join("")}
+    <h3 class="mt">🔴 Audience — Watch Live link</h3>
+    <div class="sharerow">
+      <div class="grow"><div class="tname">Watch Live</div>
+      <div class="owner">Audience sirf dekhegi, koi button active nahi hoga</div></div>
+      <button class="minibtn" id="shareWatchBtn2">📲 WhatsApp share</button>
+      <button class="minibtn" id="copyWatchBtn2">🔗 Link copy</button>
+    </div>
+    <button class="btn btn-white mt" id="wizardBackBtn">← Details par wapas</button>
+    <button class="btn btn-green" id="wizardStartBtn" style="font-size:17px;padding:16px">
+      🏏 Drafting start karo</button>
+  </div>`;
+}
+function renderVerifyTeam(t) {
+  screen = "verify";
+  app.innerHTML = `
+    <div class="hero">
+      <div class="livebadge"><i></i>LIVE DRAFTING</div>
+      <div class="eyebrow">🏏 TEAM OWNER VERIFICATION</div>
+      <h1>${esc(tournamentBrand())}</h1>
+      <p class="subtitle">The Road to Glory Begins Here</p>
+    </div>
+    <div class="card" style="text-align:center">
+      <div class="badge" style="background:${t.color};margin:0 auto 10px">${initials(t.name)}</div>
+      <h3>🔐 Verification</h3>
+      <p class="sub">Apni <b>team ka naam</b> likho — yehi tumhara password hai.
+      Sahi naam par tumhari drafting screen khul jayegi.</p>
+      <input type="text" id="verifyTeamName" placeholder="Team ka naam likho"
+        class="mt" autocomplete="off" style="text-align:center;font-weight:800">
+      <input type="text" id="verifyOwnerName" placeholder="Tumhara naam"
+        class="mt" autocomplete="off" style="text-align:center">
+      <button class="btn btn-green mt" id="verifyBtn" style="font-size:16px;padding:15px">
+        ✅ Verify karo — drafting screen kholo</button>
+    </div>`;
+  $("#verifyBtn").onclick = () => {
+    const entered = $("#verifyTeamName").value.trim().toLowerCase().replace(/\s+/g, " ");
+    const actual = String(t.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (entered !== actual)
+      return toast("❌ Team ka naam ghalat hai — sahi naam likho");
+    const ownerName = $("#verifyOwnerName").value.trim();
+    if (ownerName) { myName = ownerName; localStorage.setItem("dr_name", myName); }
+    spectator = false;
+    pendingAutoJoin = null;
+    roomRef.child("teams/" + t.id).update({
+      ownerId: clientId, ownerName: myName || t.ownerName || "Owner", isAI: false });
+    toast("🏏 Welcome, " + t.name + "!");
+  };
+}
 function renderLobby() {
   const s = room.settings;
   const shareLink = location.protocol.startsWith("http")
@@ -1559,9 +1620,9 @@ function renderLobby() {
             <div class="owner">${t.ownerId ? esc(t.ownerName || "Owner") + (t.ownerId === clientId ? " (tum)" : "")
               : (s.aiFill ? "Khali — AI khelega" : "Khali seat")}</div>
           </div>
-          <button class="pickbtn" data-pick="${t.id}"
+          ${spectator ? "" : `<button class="pickbtn" data-pick="${t.id}"
             ${t.ownerId && t.ownerId !== clientId ? "disabled" : ""}>
-            ${t.id === myTeamId ? "Picked" : "Pick"}</button>
+            ${t.id === myTeamId ? "Picked" : "Pick"}</button>`}
         </div>`).join("")}
       ${isHost ? `<button class="btn btn-dark mt" id="lobbyAddTeam">➕ New team add karo</button>` : ""}
       ${isHost ? `<button class="btn btn-green mt" id="startBtn">🏏 Start Drafting</button>
@@ -1599,8 +1660,14 @@ function renderLobby() {
       pick par firework aur "Picked by" yahin aayega. Neeche teams, squads aur
       saare players dekh sakte ho.</p></div>
       ${allPlayersHtml()}` : ""}
-    ${isHost ? adminPanelHtml("lobby") : ""}
-    ${isHost ? hostSetupHtml() : ""}`;
+    ${myTeamId && !isHost ? allPlayersHtml() : ""}
+    ${isHost ? wizardHeaderHtml() : ""}
+    ${isHost && adminWizardStep === 2 ? shareStepHtml() : ""}
+    ${isHost && adminWizardStep === 1 ? adminPanelHtml("lobby") : ""}
+    ${isHost && adminWizardStep === 1 ? hostSetupHtml() : ""}
+    ${isHost && adminWizardStep === 1 ? `<button class="btn btn-green"
+      id="wizardNextBtn" style="font-size:17px;padding:16px">
+      💾 Sab save karo — owners ke links par jao ➜</button>` : ""}`;
   bindAllPlayersSearch();
   app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => onPickClick(b.dataset.pick));
   const ck = $("#confirmKey");
@@ -1646,7 +1713,34 @@ function renderLobby() {
   };
   const cl = $("#copyLink");
   if (cl) cl.onclick = () => copyText(shareLink, "Link copy ho gaya — owners ko bhej do");
-  if (isHost) { bindAdminPanel(); bindHostSetup(); }
+  if (isHost) {
+    bindAdminPanel();
+    if (adminWizardStep === 1) bindHostSetup();
+    const wn = $("#wizardNextBtn");
+    if (wn) wn.onclick = () => {
+      const saveBtns = ["#saveSettings", "#saveRoundsBtn", "#savePickOrderBtn", "#saveTeams"];
+      saveBtns.forEach(sel => { const b = $(sel); if (b) b.click(); });
+      commitAll(); saveLocal();
+      adminWizardStep = 2; renderLobby();
+      toast("✅ Sab save ho gaya — ab owners ko links bhejo");
+      window.scrollTo(0, 0);
+    };
+    const wb = $("#wizardBackBtn");
+    if (wb) wb.onclick = () => { adminWizardStep = 1; renderLobby(); };
+    const ws = $("#wizardStartBtn");
+    if (ws) ws.onclick = hostStart;
+    const sw2 = $("#shareWatchBtn2");
+    if (sw2) sw2.onclick = () => {
+      const link = location.origin + location.pathname + "?room=" + roomCode + "&watch=1";
+      const msg = "🔴 " + (room.settings.tournamentName || "Drafting") +
+        " live dekho!\n" + link;
+      window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+    };
+    const cw2 = $("#copyWatchBtn2");
+    if (cw2) cw2.onclick = () => copyText(
+      location.origin + location.pathname + "?room=" + roomCode + "&watch=1",
+      "🔴 Watch Live link copy ho gaya");
+  }
 }
 function hostSetupHtml() {
   const s = room.settings;
@@ -1657,6 +1751,10 @@ function hostSetupHtml() {
     <input type="text" id="setTournament" value="${esc(s.tournamentName || "")}"
       placeholder="Maslan My Cricket League Season 2" maxlength="60">
     <div class="grid2">
+      <div><label class="fld">📅 Drafting date</label>
+        <input type="date" id="setDate" value="${esc(s.date || "")}"></div>
+      <div><label class="fld">📍 Venue / jagah</label>
+        <input type="text" id="setVenue" value="${esc(s.venue || "")}" placeholder="Maslan Stadium / Online"></div>
       <div><label class="fld">Purse per team</label>
         <input type="number" id="setPurse" value="${s.purse}" min="1"></div>
       <div><label class="fld">Currency label</label>
@@ -1799,6 +1897,8 @@ function bindHostSetup() {
     s.aiFill = $("#setAi").checked; s.unsoldRound = $("#setUnsold").checked;
     s.mode = $("#setMode").value === "pick" ? "pick" : "auction";
     s.tournamentName = $("#setTournament").value.trim();
+    s.date = $("#setDate") ? $("#setDate").value : (s.date || "");
+    s.venue = $("#setVenue") ? $("#setVenue").value.trim() : (s.venue || "");
     localStorage.setItem("dr_tournament_name", s.tournamentName);
     teamList().forEach(t => { t.purseLeft = s.purse; });
     push(); toast("Settings save ho gayin");
@@ -2077,6 +2177,7 @@ function pickHistoryHtml() {
        ${fmt(h.price, room.settings.currency)}</div>`).join("")}</div></div>`;
 }
 function audienceToolsHtml() {
+  if (spectator) return "";
   return `<div class="card hideclean" style="padding:12px 16px">
     <div class="hostbar">
       <button id="cleanBtn">${document.body.classList.contains("cleanmode")
@@ -2158,12 +2259,20 @@ function allPlayersHtml() {
   });
   return `<div class="card"><h3>📋 Saare players (${playerList().length})</h3>
     <input type="text" id="allSearch" placeholder="🔍 Player search karo…" class="mb">
+    <div class="hostbar mb">
+      <button data-allfilter="all">Sab players</button>
+      <button data-allfilter="available">Available</button>
+      <button data-allfilter="picked">Picked</button>
+      ${myTeamId ? `<button data-allfilter="mine">⭐ Meri picks</button>` : ""}
+    </div>
     <div class="plist" style="max-height:520px">
     ${cats.map(cat => `<h4 class="mt">${esc(cat)} (${groups[cat].length})</h4>` +
       groups[cat].map(pl => {
         const picked = pl.status === "sold";
         const t = picked ? room.teams[pl.soldTo] : null;
         return `<div class="prow" data-allname="${esc(pl.name.toLowerCase())}"
+          data-allstatus="${picked ? "picked" : "available"}"
+          data-allmine="${picked && pl.soldTo === myTeamId ? "1" : "0"}"
           ${t ? `style="background:${t.color}22;border-radius:10px;padding-left:8px;padding-right:8px"` : ""}>
           ${t ? `<div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>` : ""}
           <div class="grow">
@@ -2178,6 +2287,16 @@ function allPlayersHtml() {
     </div></div>`;
 }
 function bindAllPlayersSearch() {
+  app.querySelectorAll("[data-allfilter]").forEach(b => b.onclick = () => {
+    const f = b.dataset.allfilter;
+    app.querySelectorAll(".prow[data-allname]").forEach(r => {
+      const show = f === "all" ||
+        (f === "available" && r.dataset.allstatus === "available") ||
+        (f === "picked" && r.dataset.allstatus === "picked") ||
+        (f === "mine" && r.dataset.allmine === "1");
+      r.style.display = show ? "" : "none";
+    });
+  });
   const search = $("#allSearch");
   if (search) search.oninput = () => {
     const q = search.value.trim().toLowerCase();
