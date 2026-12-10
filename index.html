@@ -312,7 +312,7 @@ const DEFAULT_PLAYERS = [
 ];
 const DEFAULT_SETTINGS = {
   purse: 50, squadMax: 16, squadMin: 11, overseasMax: 8,
-  timerSec: 15, currency: "Cr", aiFill: true, unsoldRound: true, mode: "auction"
+  timerSec: 15, currency: "Cr", aiFill: true, unsoldRound: true, mode: "pick"
 };
 
 /* ---------------- Utilities ---------------- */
@@ -387,7 +387,7 @@ let room = null;                  // current room state object (both modes)
 let roomCode = null;
 let myTeamId = null;              // seat I own (null = spectator / not picked)
 let isHost = false;
-let soloMode = "auction";   // solo: auction | pick
+let soloMode = "pick";   // solo: pick (drafting) | auction
 let pendingKeyTeamId = null; // lobby: team whose key is being entered
 let db = null, roomRef = null, serverOffset = 0;
 let tickInt = null, aiInt = null, lastTickSec = -1, flashUntil = 0, flashData = null;
@@ -538,7 +538,7 @@ function advanceToNext() {
     if (room.settings.unsoldRound && room.auction.round === 1 && unsold.length) {
       room.auction.round = 2;
       shuffle(unsold).forEach((p, i) => { p.status = "pending"; p.order = 10000 + i; });
-      addLog("🔁 Round 2: " + unsold.length + " unsold players are back under the hammer.", "info");
+      addLog("🔁 Round 2: " + unsold.length + " unsold players wapas pool mein aa gaye hain.", "info");
       return advanceToNext();
     }
     room.status = "done";
@@ -727,7 +727,7 @@ function renderLanding() {
   app.innerHTML = `
     <div class="hero">
       <div class="eyebrow">PLAYER DRAFTING · LIVE AUCTION</div>
-      <h1>Build your squad under the hammer.</h1>
+      <h1>Apni squad banao — bari bari pick karo.</h1>
       <p>Bid against AI owners or your friends — create a room, share the code,
       every team owner joins online, and everyone can watch the drafting live.</p>
     </div>
@@ -772,8 +772,8 @@ function renderSoloPick() {
       <p class="sub mb">Tap a team to start against AI owners.
       Purse ${DEFAULT_SETTINGS.purse} ${DEFAULT_SETTINGS.currency} · Squad max ${DEFAULT_SETTINGS.squadMax} · Overseas max ${DEFAULT_SETTINGS.overseasMax}</p>
       <div class="btnrow mb">
+        <button class="btn ${soloMode === "pick" ? "btn-green" : "btn-white"}" id="soloPickBtn">🎯 Drafting (bari bari pick)</button>
         <button class="btn ${soloMode === "auction" ? "btn-green" : "btn-white"}" id="soloAuctionBtn">🔨 Auction (bidding)</button>
-        <button class="btn ${soloMode === "pick" ? "btn-green" : "btn-white"}" id="soloPickBtn">🎯 Pick Draft (bari bari)</button>
       </div>
       <div class="grid2">
         ${DEFAULT_TEAMS.map((t, i) => `
@@ -1030,8 +1030,8 @@ function hostSetupHtml() {
     </div>
     <label class="fld">Drafting mode</label>
     <select id="setMode">
-      <option value="auction" ${s.mode !== "pick" ? "selected" : ""}>🔨 Auction — bidding hogi</option>
-      <option value="pick" ${s.mode === "pick" ? "selected" : ""}>🎯 Pick Draft — har team ki bari, player pick kare</option>
+      <option value="pick" ${s.mode === "pick" ? "selected" : ""}>🎯 Drafting — har team ki bari, player pick kare</option>
+      <option value="auction" ${s.mode === "auction" ? "selected" : ""}>🔨 Auction — bidding hogi</option>
     </select>
     <label class="chk"><input type="checkbox" id="setAi" ${s.aiFill ? "checked" : ""}>
       Khali seats par AI owners khelen</label>
