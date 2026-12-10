@@ -266,6 +266,14 @@
   body.cleanmode .soldflash .big { font-size: 52px; }
   body.cleanmode .soldflash .to { font-size: 30px; }
   .countchips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .modalwrap { position: fixed; inset: 0; background: rgba(3,20,10,.62);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 60; padding: 18px; }
+  .modal { background: var(--card); color: var(--ink); border-radius: 20px;
+    padding: 24px; width: 100%; max-width: 420px; text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,.4);
+    animation: popIn .35s cubic-bezier(.2,1.5,.4,1) both; }
+  .modal .pbig { font-size: 30px; font-weight: 900; margin: 6px 0; }
   .watchtag {
     display: inline-block; background: #2b2b3a; color: #fff; border-radius: 999px;
     padding: 4px 12px; font-size: 12px; font-weight: 800; letter-spacing: .5px;
@@ -690,7 +698,41 @@ function applyPick(teamId, playerId) {
   }
   return true;
 }
+let pendingConfirmPick = null;
 function requestPick(playerId) {
+  if (!myTeamId) return;
+  const pl = room.players[playerId], t = room.teams[myTeamId];
+  if (!pl || !t) return;
+  if (pl.status === "sold") {
+    toast("⚠️ " + pl.name + " pehle hi pick ho chuka hai");
+    return;
+  }
+  pendingConfirmPick = playerId;
+  const old = $("#pickModal"); if (old) old.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "modalwrap"; wrap.id = "pickModal";
+  wrap.innerHTML = `<div class="modal">
+    <div style="font-size:40px">🎯</div>
+    <div class="sub small">Pick confirm karo</div>
+    <div class="pbig">${esc(pl.name)}</div>
+    <p class="sub">${catPill(pl.category)} ${esc(pl.role)} ·
+      ${pl.local ? "🇵🇰 Local" : "🌍 Intl"}<br>
+      Price: <b>${fmt(pl.base, room.settings.currency)}</b> purse se katega<br>
+      Team: <b>${esc(t.name)}</b> · Squad ${squadCount(t) + 1}/${planSquadSize()}</p>
+    <button class="btn btn-green" id="confirmPickBtn" style="font-size:17px;padding:16px">
+      ✅ Confirm — yehi player pick karo</button>
+    <button class="btn btn-white" id="cancelPickBtn">❌ Cancel — doosra choose karta hoon</button>
+  </div>`;
+  document.body.appendChild(wrap);
+  $("#cancelPickBtn").onclick = () => { pendingConfirmPick = null; wrap.remove(); };
+  wrap.onclick = e => { if (e.target === wrap) { pendingConfirmPick = null; wrap.remove(); } };
+  $("#confirmPickBtn").onclick = () => {
+    const pid = pendingConfirmPick;
+    pendingConfirmPick = null; wrap.remove();
+    if (pid) sendPick(pid);
+  };
+}
+function sendPick(playerId) {
   if (!myTeamId) return;
   if (mode === "solo" || isHost) { applyPick(myTeamId, playerId); return; }
   roomRef.child("pickRequest").set({ teamId: myTeamId, playerId,
