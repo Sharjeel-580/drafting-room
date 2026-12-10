@@ -2133,7 +2133,7 @@ let lastAlertKey = null;
 function activityHtml() {
   const items = (room.log || []).slice(0, 5);
   if (!items.length) return "";
-  return `<div class="card activity hideclean"><h3>📡 Latest activity</h3>
+  return `<div class="card activity"><h3>📡 Kis ne kisko pick kiya</h3>
     ${items.map(l => `<div class="item">${esc(l.text)}</div>`).join("")}</div>`;
 }
 function countersHtml() {
@@ -2403,7 +2403,7 @@ function renderPickDraft() {
     </div>
     ${countersHtml()}
     ${pickHistoryHtml()}
-    <div class="hideclean">${allPlayersHtml()}</div>
+    <div>${allPlayersHtml()}</div>
     <div class="card hideclean"><h3>Pick log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
