@@ -2549,15 +2549,10 @@ function adminPanelHtml(context) {
   const spent = sold.reduce((n, pl) => n + (pl.soldPrice || 0), 0);
   const top = sold.slice().sort((x, y) => (y.soldPrice || 0) - (x.soldPrice || 0))[0];
   return `<div class="card admincard">
-    ${mode === "room" ? `<p class="sub small">👑 <b>Admin key: ${room.adminKey ? esc(room.adminKey) : "—"}</b>
-      ${room.adminKey ? `<button class="minibtn" id="admCopyAdminKey">Copy</button>` :
-        `<button class="minibtn" id="admGenAdminKey">Admin key banao</button>`}
-      <br>Ye key apne paas rakho — kisi bhi phone se ye key daal kar admin ban sakte ho.</p>` : ""}
     <h3>👑 Admin Panel <span class="statuspill">${esc(room.status)}${mode === "room" ? " · Room " + esc(roomCode) : " · Solo"}</span></h3>
     <div class="statgrid">
       <div class="stat"><div class="v">${owners}/${teams.length}</div><div class="k">Owners joined</div></div>
-      <div class="stat"><div class="v">${aiSeats}</div><div class="k">AI seats</div></div>
-      <div class="stat"><div class="v">${sold.length}</div><div class="k">Sold</div></div>
+            <div class="stat"><div class="v">${sold.length}</div><div class="k">Sold</div></div>
       <div class="stat"><div class="v">${unsold.length}</div><div class="k">Unsold</div></div>
       <div class="stat"><div class="v">${remaining}</div><div class="k">Remaining</div></div>
       <div class="stat"><div class="v">${fmt(spent, s.currency)}</div><div class="k">Total spent</div></div>
