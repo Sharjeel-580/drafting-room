@@ -1526,7 +1526,7 @@ function wizardHeaderHtml() {
   </div>`;
 }
 function shareStepHtml() {
-  const watch = location.origin + location.pathname + "?room=" + roomCode + "&watch=1";
+  const watch = location.origin + location.pathname.replace(/admin\.html$/, "") + "?room=" + roomCode + "&watch=1";
   return `<div class="card">
     <h3 style="margin-top:0">📲 Owners ko un ka link bhejo</h3>
     <p class="sub small">Har team ka apna link hai — <b>link hi us ki key hai</b>.
@@ -1736,14 +1736,14 @@ function renderLobby() {
     if (ws) ws.onclick = hostStart;
     const sw2 = $("#shareWatchBtn2");
     if (sw2) sw2.onclick = () => {
-      const link = location.origin + location.pathname + "?room=" + roomCode + "&watch=1";
+      const link = location.origin + location.pathname.replace(/admin\.html$/, "") + "?room=" + roomCode + "&watch=1";
       const msg = "🔴 " + (room.settings.tournamentName || "Drafting") +
         " live dekho!\n" + link;
       window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
     };
     const cw2 = $("#copyWatchBtn2");
     if (cw2) cw2.onclick = () => copyText(
-      location.origin + location.pathname + "?room=" + roomCode + "&watch=1",
+      location.origin + location.pathname.replace(/admin\.html$/, "") + "?room=" + roomCode + "&watch=1",
       "🔴 Watch Live link copy ho gaya");
   }
   if (keepScroll > 0) window.scrollTo(0, keepScroll);
@@ -3039,12 +3039,12 @@ function render() {
 (function bootFromShareLink() {
   const q = new URLSearchParams(location.search);
   const code = q.get("room"), teamId = q.get("team"), key = q.get("key");
-  if (code && teamId && key && !IS_ADMIN_PAGE) {
+  if (code && teamId && key) {
     ownerMode = true;
     sessionStorage.setItem("dr_owner_mode", code + ":" + teamId);
     pendingAutoJoin = { teamId, key };
     joinRoom(code, false);
-  } else if (code && q.get("watch") && !IS_ADMIN_PAGE) {
+  } else if (code && q.get("watch")) {
     joinRoom(code, true);
   } else renderLanding();
 })();
