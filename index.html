@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Drafting Room — Player Auction</title>
 <style>
@@ -775,7 +776,8 @@ function stopLoops() { clearInterval(tickInt); clearInterval(aiInt); tickInt = a
 function firebaseReady() { return !!FIREBASE_CONFIG && typeof firebase !== "undefined"; }
 /* Main admin panel sirf ?admin wale link par khulta hai.
    Owners wale link par sirf join hai — na solo, na room create. */
-const IS_ADMIN_PAGE = new URLSearchParams(location.search).has("admin");
+const IS_ADMIN_PAGE = new URLSearchParams(location.search).has("admin")
+  || /admin\.html$/.test(location.pathname);
 const ADMIN_PASS_HASH = "fcb55bd7a875b7f3b000d0a39e3b55d802fe7844a3a37bfad5f32cbf9eaf7e0a";
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
