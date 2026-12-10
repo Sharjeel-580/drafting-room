@@ -690,6 +690,8 @@ function startLoops() {
         bar.classList.toggle("low", left < 4000);
       }
       const sec = Math.ceil(left / 1000);
+      const tt = $("#timerText");
+      if (tt) tt.textContent = "⏱️ " + Math.max(0, sec) + " sec baqi";
       if (sec !== lastTickSec && sec <= 3 && sec > 0) { lastTickSec = sec; sndTick(); }
       if (left <= 0) {
         if (room.settings.mode === "pick") {
@@ -705,6 +707,7 @@ function startLoops() {
       }
     } else if (bar && room.status === "paused") {
       bar.style.width = "100%"; bar.classList.remove("low");
+      const tt = $("#timerText"); if (tt) tt.textContent = "⏸️ Paused";
     }
   }, 120);
   aiInt = setInterval(() => { if (mode === "solo" || isHost) aiStep(); }, 1300);
@@ -1174,6 +1177,7 @@ function renderPickDraft() {
           : esc(turnTeam.ownerName || (turnTeam.isAI ? "AI Owner" : "")) + " player choose kar raha hai…"}</div>`
       : `<div class="pname">🎯 Pick Draft</div>`}
       <div class="timerwrap"><div class="timerbar" id="timerBar" style="width:100%"></div></div>
+      <div class="sub small" id="timerText" style="text-align:center;margin-top:4px"></div>
     </div>
     ${isHost ? adminPanelHtml("auction") : ""}
     ${myTeam ? `<div class="card">
@@ -1297,6 +1301,7 @@ function renderAuction() {
       : `<p class="mt"><span class="watchtag">👀 LIVE — WATCHING</span></p>
          <p class="sub small mt">Tum drafting live dekh rahe ho. Bid sirf team owners kar sakte hain.</p>`}
       <div class="timerwrap"><div class="timerbar" id="timerBar" style="width:${barPct}%"></div></div>
+      <div class="sub small" id="timerText" style="text-align:center;margin-top:4px"></div>
     </div>` : ""}
     ${isHost ? adminPanelHtml("auction") : ""}
     ${myTeam ? `<div class="card">
@@ -1368,6 +1373,7 @@ function adminPanelHtml(context) {
       <button id="skipBtn">${s.mode === "pick" ? "⏭️ Skip pick" : "⏭️ Skip player"}</button>
       <button id="undoBtn" ${room.lastSale ? "" : "disabled"}>${s.mode === "pick" ? "↩️ Undo last pick" : "↩️ Undo last sale"}</button>
       <button id="admTimer">⏱️ +10 sec</button>
+      <button id="admTimerReset">🔄 Timer reset</button>
       <button id="endBtn">🏁 End drafting</button>
     </div>` : ""}
     <h3 class="mt">Teams handle karo</h3>
@@ -1480,6 +1486,7 @@ function bindAdminPanel() {
     "Sab keys copy ho gayin — owners ko bhej do");
   app.querySelectorAll("[data-aitoggle]").forEach(b => b.onclick = () => adminToggleAI(b.dataset.aitoggle));
   const tm = $("#admTimer"); if (tm) tm.onclick = adminAddTime;
+  const tr = $("#admTimerReset"); if (tr) tr.onclick = adminResetTimer;
   const r2 = $("#admRound2Toggle"); if (r2) r2.onclick = adminToggleRound2;
   const ub = $("#admUnsoldBack"); if (ub) ub.onclick = adminUnsoldBack;
   const er = $("#admEndRound"); if (er) er.onclick = adminEndRound;
@@ -1516,6 +1523,14 @@ function adminAddTime() {
   else if (room.status === "live") a.timerEndsAt += 10000;
   else return;
   commitAuction(); toast("⏱️ 10 second barha diye");
+}
+function adminResetTimer() {
+  const a = room.auction;
+  if (room.status === "paused") a.remainingMs = room.settings.timerSec * 1000;
+  else if (room.status === "live") a.timerEndsAt = nowMs() + room.settings.timerSec * 1000;
+  else return;
+  lastTickSec = -1;
+  commitAuction(); toast("🔄 Timer reset — " + room.settings.timerSec + " sec dobara");
 }
 function adminReset() {
   if (!confirm("Poori drafting reset ho jayegi — squads, purse aur sales sab saaf. Pakka?")) return;
