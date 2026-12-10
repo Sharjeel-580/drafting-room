@@ -43,14 +43,35 @@
     width: 40px; height: 40px; font-size: 18px; cursor: pointer; line-height: 1;
   }
   .hero {
-    position: relative; overflow: hidden;
+    position: relative; overflow: hidden; text-align: center;
     background:
-      repeating-linear-gradient(115deg, rgba(255,255,255,.045) 0 14px, transparent 14px 28px),
-      radial-gradient(420px 220px at 85% -40px, rgba(255,210,63,.35), transparent 60%),
-      linear-gradient(145deg, var(--green-deep), var(--green-dark) 55%, var(--green));
-    color: #fff; border-radius: 22px; padding: 32px 24px 26px; margin-bottom: 16px;
-    box-shadow: 0 12px 30px rgba(4,61,30,.30);
+      radial-gradient(460px 200px at 50% -70px, rgba(0,170,255,.38), transparent 62%),
+      radial-gradient(340px 180px at 92% 115%, rgba(230,0,60,.30), transparent 60%),
+      repeating-linear-gradient(115deg, rgba(255,255,255,.03) 0 14px, transparent 14px 28px),
+      linear-gradient(160deg, #050914, #0a1730 55%, #02040a);
+    color: #fff; border-radius: 22px; padding: 34px 22px 28px; margin-bottom: 16px;
+    border: 1px solid rgba(0,170,255,.35);
+    box-shadow: 0 16px 38px rgba(2,6,20,.45);
   }
+  .hero .subtitle { color: #9fd8ff; font-size: 14.5px; font-weight: 700;
+    letter-spacing: .6px; margin-top: 2px; }
+  .hero .catrow { justify-content: center; }
+  .accessbtn { display: block; width: 100%; border: none; cursor: pointer;
+    border-radius: 16px; padding: 18px 16px; margin-bottom: 11px; color: #fff;
+    font-family: inherit; text-align: left; transition: transform .08s ease; }
+  .accessbtn:active { transform: scale(.98); }
+  .accessbtn b { font-size: 19px; font-weight: 900; letter-spacing: .8px; display: block; }
+  .accessbtn small { font-size: 13px; opacity: .92; display: block; margin-top: 3px; line-height: 1.4; }
+  .access-admin { background: linear-gradient(135deg, #c8102e, #6d071a);
+    box-shadow: 0 10px 24px rgba(200,16,46,.35); }
+  .access-audience { background: linear-gradient(135deg, #0077ff, #0a2a6b);
+    box-shadow: 0 10px 24px rgba(0,119,255,.35); }
+  .access-owner { background: linear-gradient(135deg, #0a1730, #123a7a 55%, #c8102e 135%);
+    border: 1.5px solid rgba(0,170,255,.55);
+    box-shadow: 0 10px 24px rgba(10,23,48,.45); }
+  select.teamselect { width: 100%; padding: 14px; border: 1.5px solid var(--border);
+    border-radius: 12px; font-size: 16px; font-family: inherit;
+    background: var(--card); color: var(--ink); font-weight: 700; }
   .hero .bigball { position: absolute; right: -14px; bottom: -30px; font-size: 118px;
     opacity: .16; transform: rotate(-14deg); pointer-events: none; }
   .catrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; position: relative; }
@@ -75,9 +96,9 @@
   .steps { display: flex; gap: 8px; margin-top: 4px; }
   .steps div { flex: 1; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.4; }
   .steps b { display: block; font-size: 20px; margin-bottom: 2px; }
-  .eyebrow { color: var(--yellow); font-weight: 800; font-size: 12px; letter-spacing: 2.2px; margin-bottom: 10px; }
+  .eyebrow { color: #38b6ff; font-weight: 800; font-size: 12px; letter-spacing: 2.2px; margin-bottom: 10px; }
   .hero h1 { font-size: 32px; line-height: 1.15; font-weight: 900; margin-bottom: 10px; }
-  .hero p { color: #d9ecdd; font-size: 15px; line-height: 1.5; }
+  .hero p { color: #c7dcf5; font-size: 15px; line-height: 1.5; }
   .card {
     background: var(--card); border: 1px solid var(--border); border-radius: 16px;
     padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(20,32,26,.05);
@@ -1031,6 +1052,11 @@ async function adminLogin(id, pass) {
   toast("👑 Welcome, Dazy!");
   return true;
 }
+function tournamentBrand() {
+  const saved = (room && room.settings && room.settings.tournamentName) ||
+    localStorage.getItem("dr_tournament_name") || "";
+  return saved.trim() ? saved.trim().toUpperCase() : "PLAYER DRAFTING ARENA";
+}
 function renderLanding() {
   screen = "landing"; mode = null; room = null; myTeamId = null; isHost = false;
   stopLoops();
@@ -1039,12 +1065,12 @@ function renderLanding() {
     <div class="hero">
       <div class="bigball">🏏</div>
       ${IS_ADMIN_PAGE ? "" : `<div class="livebadge"><i></i>LIVE DRAFTING</div>`}
-      <div class="eyebrow">${IS_ADMIN_PAGE ? "👑 MAIN ADMIN PANEL" : "🏏 PLAYER DRAFTING"}</div>
-      <h1>${IS_ADMIN_PAGE ? "Admin panel — room banao, drafting chalao."
-        : "Drafting join karo — apni team banao."}</h1>
+      <div class="eyebrow">${IS_ADMIN_PAGE ? "👑 ADMIN PANEL" : "🏏 PLAYER DRAFTING ARENA"}</div>
+      <h1>${esc(tournamentBrand())}</h1>
+      <p class="subtitle">The Road to Glory Begins Here</p>
       <p>${IS_ADMIN_PAGE
-        ? "Yahan se room banta hai. Owners ko sirf join wala link bhejo — wo na solo khel sakenge, na room bana sakenge."
-        : "Admin ne jo room code aur team key bheji hai, wo dalo aur apni team join karo. Drafting live yahin chalegi."}</p>
+        ? "Room banao, tournament, teams, players, rounds aur live drafting yahan se chalao."
+        : "Apna access choose karo — admin, audience ya team owner."}</p>
       <div class="catrow"><span>💎 Platinum</span><span>🔷 Diamond</span><span>🥇 Gold</span><span>🥈 Silver</span><span>🌱 Emerging</span></div>
     </div>
     ${firebaseReady() ? "" : `<div class="banner banner-warn">
@@ -1083,21 +1109,39 @@ function renderLanding() {
         <button class="btn btn-green" id="joinBtn">Join as Owner</button>
         <button class="btn btn-white" id="watchBtn">👀 Watch Live</button>
       </div>` : `
-      <h3 style="margin-top:0">Room code dalo</h3>
-      <input type="text" id="joinCode" class="codeinput" placeholder="CODE" maxlength="6"
-        value="${esc(joinCode)}" autocomplete="off">
-      <div class="choicegrid">
-        <button class="choice primary" id="joinBtn">
-          <span class="ic">🎯</span><b>Team Owner</b>
-          <small>Apni team join karke players pick karo</small></button>
-        <button class="choice" id="watchBtn">
-          <span class="ic">🔴</span><b>For Live Auction</b>
-          <small>Audience ke liye — drafting live dekho, squads aur saare players bhi</small></button>
+      <button class="accessbtn access-admin" id="adminLoginBtn">
+        <b>👑 ADMIN LOGIN</b>
+        <small>Tournament, teams, players, rounds aur live drafting manage karo</small></button>
+      <button class="accessbtn access-audience" id="audienceBtn">
+        <b>📺 LIVE AUDIENCE</b>
+        <small>Live drafting dekho — picks, squads, history, sab updates</small></button>
+      <button class="accessbtn access-owner" id="ownerBtn">
+        <b>🏏 TEAM OWNER</b>
+        <small>Apni team choose karo aur apni bari par players pick karo</small></button>
+      <div id="audiencePanel" style="display:none">
+        <h3 class="mt">📺 Live drafting dekho</h3>
+        <label class="fld">Room code</label>
+        <input type="text" id="watchCode" class="codeinput" placeholder="CODE" maxlength="6"
+          value="${esc(joinCode)}" autocomplete="off">
+        <button class="btn mt" id="watchBtn"
+          style="background:linear-gradient(135deg,#0077ff,#0a2a6b);color:#fff">
+          🔴 Live drafting kholo</button>
       </div>
-      <div class="steps mt">
-        <div><b>1️⃣</b>Code dalo</div>
-        <div><b>2️⃣</b>Team choose karo</div>
-        <div><b>3️⃣</b>Bari par pick karo</div>
+      <div id="ownerPanel" style="display:none">
+        <h3 class="mt">🏏 Enter Your Team Name</h3>
+        <label class="fld">Room code</label>
+        <input type="text" id="joinCode" class="codeinput" placeholder="CODE" maxlength="6"
+          value="${esc(joinCode)}" autocomplete="off">
+        <button class="btn btn-dark mt" id="loadTeamsBtn">Teams lao</button>
+        <div id="ownerTeamBox" style="display:none">
+          <label class="fld">Apni team choose karo</label>
+          <select id="ownerTeamSelect" class="teamselect"></select>
+          <label class="fld">Tumhara naam</label>
+          <input type="text" id="ownerNameInput" placeholder="Owner ka naam">
+          <label class="fld">Team key (admin ne bheji hogi)</label>
+          <input type="text" id="ownerKeyInput" placeholder="Team key" autocomplete="off">
+          <button class="btn btn-green mt" id="ownerJoinBtn">✅ Apni team join karo</button>
+        </div>
       </div>`}
     </div>
     <div class="card">
@@ -1134,11 +1178,74 @@ function renderLanding() {
     toast("Admin logout ho gaya");
     renderLanding();
   };
-  $("#joinBtn").onclick = () => joinRoom($("#joinCode").value.trim(), false);
-  $("#watchBtn").onclick = () => joinRoom($("#joinCode").value.trim(), true);
-  $("#joinCode").addEventListener("keydown", e => {
-    if (e.key === "Enter") joinRoom(e.target.value.trim(), false);
+  const joinBtnEl = $("#joinBtn");
+  if (joinBtnEl) joinBtnEl.onclick = () => joinRoom($("#joinCode").value.trim(), false);
+  const watchBtnEl = $("#watchBtn");
+  if (watchBtnEl) watchBtnEl.onclick = () => {
+    const codeEl = $("#watchCode") || $("#joinCode");
+    joinRoom(codeEl.value.trim(), true);
+  };
+  const joinCodeEl = $("#joinCode");
+  if (joinCodeEl) joinCodeEl.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      const lt = $("#loadTeamsBtn");
+      if (lt) lt.click(); else joinRoom(e.target.value.trim(), false);
+    }
   });
+  const adminBtn = $("#adminLoginBtn");
+  if (adminBtn) adminBtn.onclick = () => { location.href = "admin.html"; };
+  const audBtn = $("#audienceBtn"), ownBtn = $("#ownerBtn");
+  if (audBtn) audBtn.onclick = () => {
+    $("#audiencePanel").style.display = "block";
+    $("#ownerPanel").style.display = "none";
+    $("#watchCode").focus();
+  };
+  if (ownBtn) ownBtn.onclick = () => {
+    $("#ownerPanel").style.display = "block";
+    $("#audiencePanel").style.display = "none";
+    $("#joinCode").focus();
+  };
+  const loadTeamsBtn = $("#loadTeamsBtn");
+  if (loadTeamsBtn) loadTeamsBtn.onclick = async () => {
+    const code = $("#joinCode").value.trim();
+    if (!code) return toast("Room code likho");
+    if (!await ensureFirebase()) return toast("Net slow hai — dobara try karo");
+    toast("Teams aa rahi hain…");
+    db.ref("rooms/" + code).once("value").then(snap => {
+      if (!snap.exists()) return toast("Room nahi mila — code check karo");
+      const val = normalizeRoom(snap.val());
+      if (val.settings.tournamentName)
+        localStorage.setItem("dr_tournament_name", val.settings.tournamentName);
+      const teams = Object.values(val.teams || {});
+      $("#ownerTeamSelect").innerHTML = teams.map(t =>
+        `<option value="${t.id}">${esc(t.name)}${t.ownerName && !t.isAI
+          ? " — " + esc(t.ownerName) : ""}</option>`).join("");
+      $("#ownerTeamBox").style.display = "block";
+      toast("Apni team choose karo aur team key dalo");
+    }).catch(e => toast("Teams nahi aayen: " + e.message));
+  };
+  const ownerJoinBtn = $("#ownerJoinBtn");
+  if (ownerJoinBtn) ownerJoinBtn.onclick = async () => {
+    const code = $("#joinCode").value.trim();
+    const teamId = $("#ownerTeamSelect").value;
+    const key = $("#ownerKeyInput").value.trim();
+    const name = $("#ownerNameInput").value.trim();
+    if (!teamId) return toast("Pehle apni team choose karo");
+    if (!key) return toast("Team key likho");
+    if (name) { myName = name; localStorage.setItem("dr_name", name); }
+    if (!await ensureFirebase()) return toast("Net slow hai — dobara try karo");
+    db.ref("rooms/" + code).once("value").then(snap => {
+      if (!snap.exists()) return toast("Room nahi mila — code check karo");
+      const val = normalizeRoom(snap.val());
+      const t = val.teams[teamId];
+      if (!t || String(key).toUpperCase() !== String(t.key || "").toUpperCase())
+        return toast("❌ Team key ghalat hai — admin se sahi key lo");
+      spectator = false;
+      pendingAutoJoin = { teamId, key };
+      attachRoom(code);
+      toast("🏏 " + t.name + " join ho gayi!");
+    }).catch(e => toast("Join nahi hua: " + e.message));
+  };
 }
 function renderSoloPick() {
   screen = "soloPick";
@@ -1263,16 +1370,21 @@ function attachRoom(code) {
     const mySeat = teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat ? mySeat.id : null;
     if (mySeat) spectator = false;
-    if (pendingAutoJoin && room.status === "lobby" && !mySeat) {
+    if (pendingAutoJoin && !mySeat) {
       const t = room.teams[pendingAutoJoin.teamId];
       const keyOk = t && String(pendingAutoJoin.key).toUpperCase() ===
         String(t.key || "").toUpperCase();
       const teamId = pendingAutoJoin.teamId;
       pendingAutoJoin = null;
-      if (keyOk && !t.ownerId) pickSeat(teamId);
-      else if (t && t.ownerId) toast("Ye team pehle se li hui hai");
-      else toast("❌ Link ki key ghalat hai — admin se naya link lo");
+      if (keyOk) {
+        spectator = false;
+        roomRef.child("teams/" + teamId).update({
+          ownerId: clientId, ownerName: myName || t.ownerName || "Owner",
+          isAI: false });
+      } else toast("❌ Team key ghalat hai — admin se sahi key lo");
     }
+    if (room.settings.tournamentName)
+      localStorage.setItem("dr_tournament_name", room.settings.tournamentName);
     if (isHost && val.pickRequest && room.settings.mode === "pick") {
       const pr = val.pickRequest;
       roomRef.child("pickRequest").set(null);
@@ -1535,7 +1647,7 @@ function hostSetupHtml() {
     <summary>⚙️ Drafting settings (host)</summary>
     <label class="fld">🏆 Tournament ka naam</label>
     <input type="text" id="setTournament" value="${esc(s.tournamentName || "")}"
-      placeholder="Maslan Super Sixty League Season 2" maxlength="60">
+      placeholder="Maslan My Cricket League Season 2" maxlength="60">
     <div class="grid2">
       <div><label class="fld">Purse per team</label>
         <input type="number" id="setPurse" value="${s.purse}" min="1"></div>
