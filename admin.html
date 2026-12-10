@@ -1128,7 +1128,8 @@ function renderLanding() {
         font-size:16px;font-family:inherit;background:var(--card);color:var(--ink)">
       <button class="btn btn-green mt" id="adminLoginBtn2">👑 Login karo</button>
       <div class="divider">ya code se join karo</div>` : IS_ADMIN_PAGE ? `
-      <button class="btn btn-green" id="createBtn">👑 Create Room (admin)</button>
+      <p class="sub" style="text-align:center">👑 <b>Admin logged in: dazy</b></p>
+      <button class="btn btn-green" id="createBtn">👑 Nayi drafting banao</button>
       <button class="btn btn-white" id="adminLogoutBtn">🚪 Admin logout</button>
       <div class="divider">ya code se join karo</div>
       <input type="text" id="joinCode" class="codeinput" placeholder="CODE" maxlength="6"
@@ -1581,56 +1582,28 @@ function renderVerifyTeam(t) {
 }
 function renderLobby() {
   const s = room.settings;
-  const shareLink = location.protocol.startsWith("http")
-    ? location.origin + location.pathname + "?room=" + roomCode : "";
+  const myTeam = myTeamId ? room.teams[myTeamId] : null;
   app.innerHTML = `
-    <div class="roomcode">
-      ${s.tournamentName ? `<div style="font-size:22px;font-weight:900">🏆 ${esc(s.tournamentName)}</div>` : ""}
-      <div class="code">${esc(roomCode)}</div>
-      <div class="hint">Ye code team owners ko bhejo — sab online join karke apni team pick karenge.
-      ${spectator ? "Tum spectator ho, drafting live dekh sakoge." : ""}<br>
-      ${s.mode === "pick" ? "🎯 <b>Pick Draft mode</b> — har team apni bari par player pick karegi." : "🔨 <b>Auction mode</b> — bidding hogi."}</div>
-      ${shareLink ? `<button class="btn btn-white mt" id="copyLink">🔗 Owner join link copy karo</button>
-      <button class="btn btn-white" id="copyWatchLink">👀 Watch link copy karo (players ke liye)</button>
-      <button class="btn btn-green" id="shareWatchWhatsApp">📲 Watch link WhatsApp par bhejo</button>` : ""}
+    <div class="hero">
+      <div class="livebadge"><i></i>LIVE DRAFTING</div>
+      <div class="eyebrow">${isHost ? "👑 ADMIN PANEL" : spectator ? "🔴 WATCH LIVE" : "🏏 TEAM OWNER"}</div>
+      <h1>${esc(tournamentBrand())}</h1>
+      <p class="subtitle">The Road to Glory Begins Here</p>
+      ${s.date || s.venue ? `<p>${s.date ? "📅 " + esc(s.date) : ""}${s.date && s.venue ? " · " : ""}${s.venue ? "📍 " + esc(s.venue) : ""}</p>` : ""}
     </div>
-    <div class="card">
-      <label class="fld" style="margin-top:0">Your name (optional)</label>
-      <input type="text" id="myName" placeholder="Apna naam" value="${esc(myName)}" maxlength="24">
-      <h3 class="mt">Pick your team</h3>
-      ${pendingKeyTeamId && room.teams[pendingKeyTeamId] ? `<div class="banner-info" style="border-radius:14px;padding:14px;margin-bottom:12px">
-        <b>🔑 ${esc(room.teams[pendingKeyTeamId].name)}</b> ki team key likho
-        <span class="muted small">(admin ne jo key bheji hai)</span>
-        <input type="text" id="teamKeyInput" placeholder="KEY" maxlength="8"
-          style="text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:900" class="mt">
-        <div class="btnrow mt">
-          <button class="btn btn-green" id="confirmKey">Team join karo</button>
-          <button class="btn btn-white" id="cancelKey">Cancel</button>
-        </div></div>` : ""}
-      ${teamList().map(t => `
-        <div class="seatrow">
-          <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
-          <div class="grow">
-            <div class="tname">${esc(t.name)} ${t.id === myTeamId ? "✅" : ""}</div>
-            <div class="owner">${t.ownerId ? esc(t.ownerName || "Owner") + (t.ownerId === clientId ? " (tum)" : "")
-              : (s.aiFill ? "Khali — AI khelega" : "Khali seat")}</div>
-          </div>
-          ${spectator ? "" : `<button class="pickbtn" data-pick="${t.id}"
-            ${t.ownerId && t.ownerId !== clientId ? "disabled" : ""}>
-            ${t.id === myTeamId ? "Picked" : "Pick"}</button>`}
-        </div>`).join("")}
-      ${isHost ? `<button class="btn btn-dark mt" id="lobbyAddTeam">➕ New team add karo</button>` : ""}
-      ${isHost ? `<button class="btn btn-green mt" id="startBtn">🏏 Start Drafting</button>
-        <p class="sub small mt">Host ho tum — settings, teams aur players neeche se badal sakte ho.
-        Bina team pick kiye bhi start kar sakte ho (sirf host/watch).</p>`
-      : `<p class="sub mt">⏳ Host ke start karne ka intezar hai…</p>`}
-      <button class="btn btn-white" id="leaveBtn">Leave Room</button>
-      ${!isHost && room.adminKey ? `<details class="mt"><summary style="cursor:pointer;font-weight:800">👑 Admin ho? Admin key se login karo</summary>
-        <input type="text" id="adminKeyInput" placeholder="ADMIN KEY" maxlength="8"
-          style="text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:900" class="mt">
-        <button class="btn btn-dark mt" id="adminLoginBtn">Admin bano</button>
-      </details>` : ""}
-    </div>
+    ${myTeam && !isHost ? `<div class="card" style="text-align:center">
+      <div class="badge" style="background:${myTeam.color};margin:0 auto 10px">${initials(myTeam.name)}</div>
+      <h3 style="margin:0">${esc(myTeam.name)}</h3>
+      <p class="sub small">${esc(myTeam.ownerName || "")}</p>
+      <p class="sub mt">⏳ Drafting start hone ka wait karo — admin start karega
+      to drafting yahin live chalegi. Tab tak neeche players list dekh sakte ho.</p>
+    </div>` : ""}
+    ${!isHost && !myTeam && !spectator ? `<div class="card" style="text-align:center">
+      <h3>⏳ Drafting ka intezar hai</h3>
+      <p class="sub small">Owner apne share link se join karega.
+      Audience front page se Watch Live kholegi.</p>
+      <button class="btn btn-white mt" id="leaveBtn">← Front page</button>
+    </div>` : ""}
     ${myTeamId && !isHost ? `<div class="card">
       <h3 style="margin-top:0">✏️ Apna naam aur team ka naam likho</h3>
       <label class="fld">Tumhara naam</label>
@@ -1675,7 +1648,7 @@ function renderLobby() {
   };
   const xk = $("#cancelKey");
   if (xk) xk.onclick = () => { pendingKeyTeamId = null; renderLobby(); };
-  $("#leaveBtn").onclick = leaveRoom;
+  const lvb = $("#leaveBtn"); if (lvb) lvb.onclick = leaveRoom;
   const son = $("#saveOwnerNames");
   if (son) son.onclick = () => {
     const ownerName = $("#ownerNameInput").value.trim();
