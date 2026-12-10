@@ -1567,6 +1567,47 @@ function squadHtml(team) {
     .map(x => `<li><span>${esc(x.p.name)} <span class="muted small">· ${esc(x.p.role)}${x.p.local ? "" : " · Intl"}</span></span>
       <span class="price">${fmt(x.price, room.settings.currency)}</span></li>`).join("")}</ul>`;
 }
+function allPlayersHtml() {
+  const s = room.settings;
+  const groups = {};
+  playerList().forEach(pl => {
+    (groups[pl.category] = groups[pl.category] || []).push(pl);
+  });
+  const order = ["Platinum", "Diamond", "Gold", "Silver", "Emerging"];
+  const cats = Object.keys(groups).sort((a, b) => {
+    const ra = order.findIndex(c => a.toLowerCase().startsWith(c.toLowerCase()));
+    const rb = order.findIndex(c => b.toLowerCase().startsWith(c.toLowerCase()));
+    return (ra < 0 ? 9 : ra) - (rb < 0 ? 9 : rb) || a.localeCompare(b);
+  });
+  return `<div class="card"><h3>📋 Saare players (${playerList().length})</h3>
+    <input type="text" id="allSearch" placeholder="🔍 Player search karo…" class="mb">
+    <div class="plist" style="max-height:520px">
+    ${cats.map(cat => `<h4 class="mt">${esc(cat)} (${groups[cat].length})</h4>` +
+      groups[cat].map(pl => {
+        const picked = pl.status === "sold";
+        const t = picked ? room.teams[pl.soldTo] : null;
+        return `<div class="prow" data-allname="${esc(pl.name.toLowerCase())}"
+          ${t ? `style="background:${t.color}22;border-radius:10px;padding-left:8px;padding-right:8px"` : ""}>
+          ${t ? `<div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>` : ""}
+          <div class="grow">
+            <b ${picked ? 'style="filter:blur(.7px);opacity:.75"' : ""}>${esc(pl.name)}</b>
+            ${catPill(pl.category)}
+            <span class="muted small">· ${esc(pl.role)} · ${pl.local ? "🇵🇰 Local" : "🌍 Intl"} · ${fmt(pl.base, s.currency)}</span>
+            ${t ? `<br><b style="color:${t.color}">✅ Picked by ${esc(t.name)}</b>` :
+              pl.status === "unsold" ? `<br><span class="muted small">❌ Unsold</span>` : ""}
+          </div>
+        </div>`;
+      }).join("")).join("")}
+    </div></div>`;
+}
+function bindAllPlayersSearch() {
+  const search = $("#allSearch");
+  if (search) search.oninput = () => {
+    const q = search.value.trim().toLowerCase();
+    app.querySelectorAll(".prow[data-allname]").forEach(r =>
+      r.style.display = r.dataset.allname.includes(q) ? "" : "none");
+  };
+}
 function squadChipsHtml(team) {
   const ids = Object.keys(team.squad || {});
   if (!ids.length) return `<div class="squadchips"><span class="sub small">Abhi koi player nahi</span></div>`;
@@ -1655,15 +1696,19 @@ function renderPickDraft() {
           <div class="owner">${t.isAI ? "🤖 AI Owner" : esc(t.ownerName || "—")}</div></div>
           <b>${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
         </div>
-        ${squadChipsHtml(t)}`).join("")}
+        ${squadChipsHtml(t)}
+        <details><summary style="cursor:pointer" class="sub small">👀 ${esc(t.name)} ka poora squad dekho</summary>
+        ${squadHtml(t)}</details>`).join("")}
       <p class="sub small mt">Remaining: ${Object.entries(remainByCat)
         .map(([k, v]) => esc(k) + " " + v).join(" · ") || "none"}</p>
     </div>
+    ${allPlayersHtml()}
     <div class="card"><h3>Pick log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
       </div>
     </div>`;
+  bindAllPlayersSearch();
   const elb2 = $("#exportLogBtn"); if (elb2) elb2.onclick = exportLogCsv;
   app.querySelectorAll("[data-pickplayer]").forEach(b =>
     b.onclick = () => requestPick(b.dataset.pickplayer));
@@ -1763,15 +1808,19 @@ function renderAuction() {
           <div class="owner">${t.isAI ? "🤖 AI Owner" : esc(t.ownerName || "—")}</div></div>
           <b>${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
         </div>
-        ${squadChipsHtml(t)}`).join("")}
+        ${squadChipsHtml(t)}
+        <details><summary style="cursor:pointer" class="sub small">👀 ${esc(t.name)} ka poora squad dekho</summary>
+        ${squadHtml(t)}</details>`).join("")}
       <p class="sub small mt">Remaining: ${Object.entries(remainByCat)
         .map(([k, v]) => esc(k) + " " + v).join(" · ") || "none"}</p>
     </div>
+    ${allPlayersHtml()}
     <div class="card"><h3>Sale log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
       </div>
     </div>`;
+  bindAllPlayersSearch();
   const elb = $("#exportLogBtn"); if (elb) elb.onclick = exportLogCsv;
   const bb = $("#bidBtn"); if (bb) bb.onclick = () => placeBid(myTeamId);
   const pb = $("#passBtn"); if (pb) pb.onclick = () => placePass(myTeamId);
