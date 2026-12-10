@@ -965,6 +965,7 @@ function renderLobby() {
             ${t.ownerId && t.ownerId !== clientId ? "disabled" : ""}>
             ${t.id === myTeamId ? "Picked" : "Pick"}</button>
         </div>`).join("")}
+      ${isHost ? `<button class="btn btn-dark mt" id="lobbyAddTeam">➕ New team add karo</button>` : ""}
       ${isHost ? `<button class="btn btn-green mt" id="startBtn">🏏 Start Drafting</button>
         <p class="sub small mt">Host ho tum — settings, teams aur players neeche se badal sakte ho.
         Bina team pick kiye bhi start kar sakte ho (sirf host/watch).</p>`
@@ -1003,6 +1004,7 @@ function renderLobby() {
     } else toast("❌ Admin key ghalat hai");
   };
   const sb = $("#startBtn"); if (sb) sb.onclick = hostStart;
+  const lat = $("#lobbyAddTeam"); if (lat) lat.onclick = adminAddTeam;
   const cl = $("#copyLink");
   if (cl) cl.onclick = () => copyText(shareLink, "Link copy ho gaya — owners ko bhej do");
   if (isHost) { bindAdminPanel(); bindHostSetup(); }
