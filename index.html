@@ -514,7 +514,8 @@ function buildPickSeq() {
       defaultPassOrder(teams, pass).forEach(t => {
         const chosen = custom[seq.length];
         const teamId = (chosen && room.teams[chosen]) ? chosen : t.id;
-        seq.push({ teamId, category: r.category, round: ri + 1 });
+        seq.push({ teamId, category: r.category, sub: k + 1,
+          label: r.category + " " + (k + 1), round: ri + 1 });
       });
       pass++;
     }
@@ -528,6 +529,16 @@ function currentPickEntry() {
 function sameCat(a, b) {
   return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 }
+function roundPlayers(entry) {
+  if (!entry) return [];
+  const label = entry.label || (entry.category + " " + (entry.sub || 1));
+  const exact = playerList().filter(pl => sameCat(pl.category, label));
+  if (exact.length) return exact;
+  const plain = playerList().filter(pl => sameCat(pl.category, entry.category));
+  const size = Math.max(1, teamList().length);
+  const start = ((entry.sub || 1) - 1) * size;
+  return plain.slice(start, start + size);
+}
 function totalPicks() {
   const a = room.auction;
   if (a.seq && a.seq.length) return a.seq.length;
@@ -539,20 +550,19 @@ function advancePickTurn() {
   while ((a.pickIndex || 0) < a.seq.length) {
     const entry = a.seq[a.pickIndex];
     const t = room.teams[entry.teamId];
-    const inCat = playerList().filter(pl =>
-      pl.status === "pending" && sameCat(pl.category, entry.category));
+    const inCat = roundPlayers(entry).filter(pl => pl.status === "pending");
     if (!t) { a.pickIndex++; continue; }
     if (!inCat.length) {
-      addLog("⏭️ " + entry.category + " mein player baqi nahi — " + t.name + " ki pick skip", "info");
+      addLog("⏭️ " + (entry.label || entry.category) + " mein player baqi nahi — " + t.name + " ki pick skip", "info");
       a.pickIndex++; continue;
     }
     a.turnTeamId = t.id; // canPick ke liye pehle set karo
     if (!inCat.some(pl => canPick(t.id, pl))) {
-      addLog("⏭️ " + t.name + " " + entry.category + " se pick nahi kar sakti " +
+      addLog("⏭️ " + t.name + " " + (entry.label || entry.category) + " se pick nahi kar sakti " +
         "(purse/overseas limit) — pick skip", "info");
       a.turnTeamId = null; a.pickIndex++; continue;
     }
-    a.round = entry.round; a.category = entry.category;
+    a.round = entry.round; a.category = entry.label || entry.category;
     a.currentPlayerId = null; a.currentBid = 0; a.leadingTeamId = null; a.passedBy = {};
     a.timerEndsAt = nowMs() + room.settings.timerSec * 1000;
     auctionSig = ""; commitAll(); render(); return;
@@ -569,7 +579,7 @@ function canPick(teamId, player) {
   if (room.auction.turnTeamId !== teamId) return false;
   if (player.status !== "pending") return false;
   const entry = currentPickEntry();
-  if (entry && !sameCat(player.category, entry.category)) return false;
+  if (entry && !roundPlayers(entry).some(pl => pl.id === player.id)) return false;
   if (squadCount(t) >= planSquadSize()) return false;
   if (!player.local && t.overseas >= room.settings.overseasMax) return false;
   if (t.purseLeft < player.base) return false;
@@ -1042,11 +1052,17 @@ function hostStart() {
   if (teamList().length < 2) return toast("Pehle ➕ New team add karo se kam az kam 2 teams banao");
   if (!playerList().length) return toast("Players add karo pehle");
   if (room.settings.mode === "pick") {
-    const missing = draftPlan().filter(r =>
-      !playerList().some(pl => sameCat(pl.category, r.category)));
-    if (missing.length) return toast("⚠️ " + missing.map(r => r.category).join(", ") +
-      " category mein koi player nahi hai — pehle us category ke players add karo, " +
-      "ya 🎯 Drafting rounds mein wo round hata do");
+    const seqCheck = buildPickSeq();
+    const seenLabels = {};
+    const missing = [];
+    seqCheck.forEach(e => {
+      if (seenLabels[e.label]) return;
+      seenLabels[e.label] = true;
+      if (!roundPlayers(e).some(pl => pl.status === "pending")) missing.push(e.label);
+    });
+    if (missing.length) return toast("⚠️ " + missing.join(", ") +
+      " round mein koi player nahi hai — CSV mein us round ke players categorize karo " +
+      "(maslan category: " + missing[0] + "), ya 🎯 Drafting rounds mein picks kam kar do");
   }
   teamList().forEach(t => {
     if (!t.ownerId && room.settings.aiFill) { t.isAI = true; t.ownerName = "AI Owner"; }
@@ -1222,12 +1238,12 @@ function hostSetupHtml() {
       const seq = buildPickSeq();
       let lastRound = 0;
       return seq.map((e, i) => {
-        const head = e.round !== lastRound
-          ? `<h4 class="mt">Round ${e.round} — ${esc(e.category)}</h4>` : "";
-        lastRound = e.round;
+        const head = e.label !== lastRound
+          ? `<h4 class="mt">${esc(e.label)} round</h4>` : "";
+        lastRound = e.label;
         return head + `<div class="orderrow">
           <span class="pos">${i + 1}</span>
-          <span class="grow muted small">${esc(e.category)} pick</span>
+          <span class="grow muted small">${esc(e.label)} pick</span>
           <select data-pickorder="${i}" style="max-width:190px">
             ${teams.map(t => `<option value="${t.id}" ${t.id === e.teamId ? "selected" : ""}>${esc(t.name)}</option>`).join("")}
           </select>
@@ -1538,10 +1554,11 @@ function renderPickDraft() {
   if (sig === auctionSig) return;
   auctionSig = sig;
   const entry = currentPickEntry();
-  const curCat = entry ? entry.category : (a.category || "");
+  const curCat = entry ? (entry.label || entry.category) : (a.category || "");
   const availAll = playerList().filter(pl => pl.status === "pending");
-  const avail = availAll.filter(pl => sameCat(pl.category, curCat))
-    .sort((x, y) => y.base - x.base);
+  const avail = roundPlayers(entry)
+    .filter(pl => pl.status === "pending" || pl.status === "sold")
+    .sort((x, y) => (x.status === "sold") - (y.status === "sold") || y.base - x.base);
   const remainByCat = {};
   availAll.forEach(pl => { remainByCat[pl.category] = (remainByCat[pl.category] || 0) + 1; });
   app.innerHTML = `
@@ -1551,12 +1568,12 @@ function renderPickDraft() {
     ${flashing ? `<div class="soldflash"><div class="big">${esc(flashData.big)}</div>
       <div class="to">${esc(flashData.to)}</div></div>` : ""}
     <div class="card">
-      <div class="meta">Round ${a.round || 1} — ${catPill(curCat)} · Pick ${(a.pickIndex || 0) + 1}/${totalPicks()}
+      <div class="meta">${catPill(curCat)} Round · Pick ${(a.pickIndex || 0) + 1}/${totalPicks()}
         ${room.status === "paused" ? " · ⏸️ Paused" : ""}</div>
       ${turnTeam ? `<div class="pname">${myTurn ? "🎯 Tumhari pick hai!" :
         "🎯 " + esc(turnTeam.name) + " ki pick hai"}</div>
       <div class="leading"><span class="dot" style="background:${turnTeam.color}"></span>
-        ${myTurn ? "Is round mein sirf " + esc(curCat) + " category se pick hogi — base price purse se katega."
+        ${myTurn ? "Is round mein sirf neeche wale " + esc(curCat) + " players mein se pick hogi — base price purse se katega."
           : esc(turnTeam.ownerName || (turnTeam.isAI ? "AI Owner" : "")) + " player choose kar raha hai…"}</div>`
       : `<div class="pname">🎯 Pick Draft</div>`}
       <div class="timerwrap"><div class="timerbar" id="timerBar" style="width:100%"></div></div>
@@ -1576,21 +1593,24 @@ function renderPickDraft() {
       </div>
       ${squadHtml(myTeam)}
     </div>` : ""}
-    <div class="card"><h3>${esc(curCat)} players available (${avail.length})</h3>
+    <div class="card"><h3>${esc(curCat)} round ke players (${avail.filter(pl => pl.status === "pending").length} baqi)</h3>
       <input type="text" id="pickSearch" placeholder="🔍 Player search karo…" class="mb">
       <div class="plist" style="max-height:460px">
       ${avail.map(pl => {
-        const ok = myTurn && canPick(myTeamId, pl);
-        const why = !myTurn ? "" : !myTeam ? "" :
+        const picked = pl.status === "sold";
+        const pickedBy = picked && room.teams[pl.soldTo] ? room.teams[pl.soldTo].name : "";
+        const ok = !picked && myTurn && canPick(myTeamId, pl);
+        const why = picked ? "" : !myTurn ? "" : !myTeam ? "" :
           squadCount(myTeam) >= planSquadSize() ? "Squad full" :
           !pl.local && myTeam.overseas >= s.overseasMax ? "Overseas full" :
           myTeam.purseLeft < pl.base ? "Purse kam hai" : "";
-        return `<div class="prow" data-name="${esc(pl.name.toLowerCase())}">
+        return `<div class="prow" data-name="${esc(pl.name.toLowerCase())}" ${picked ? 'style="opacity:.65"' : ""}>
           <div class="grow"><b>${esc(pl.name)}</b> ${catPill(pl.category)}
-          <span class="muted small">· ${esc(pl.role)} · ${pl.local ? "🇵🇰 Local" : "🌍 Intl"} · ${fmt(pl.base, s.currency)}${why ? " · " + why : ""}</span></div>
-          <button class="pickbtn" data-pickplayer="${pl.id}" ${ok ? "" : "disabled"}>Pick</button>
+          <span class="muted small">· ${esc(pl.role)} · ${pl.local ? "🇵🇰 Local" : "🌍 Intl"} · ${fmt(pl.base, s.currency)}${why ? " · " + why : ""}</span>
+          ${picked ? `<br><span class="pill pill-emerging">✅ Picked by ${esc(pickedBy)}</span>` : ""}</div>
+          <button class="pickbtn" data-pickplayer="${pl.id}" ${ok ? "" : "disabled"}>${picked ? "Picked" : "Pick"}</button>
         </div>`;
-      }).join("") || `<p class="sub small">Koi player baqi nahi</p>`}
+      }).join("") || `<p class="sub small">Is round mein koi player nahi</p>`}
       </div>
     </div>
     <div class="card"><h3>All teams — squads live ban rahe hain</h3>
@@ -1814,7 +1834,7 @@ function pickTurnsHtml() {
       const t = room.teams[e.teamId];
       return `<div class="orderrow">
       <span class="pos">${i + 1}</span>
-      <span class="grow"><b>${esc(t ? t.name : "?")}</b> <span class="muted small">Round ${e.round} · ${esc(e.category)}</span></span>
+      <span class="grow"><b>${esc(t ? t.name : "?")}</b> <span class="muted small">${esc(e.label || e.category)} round</span></span>
       <button class="minibtn" data-turnmove="${i}|up" ${i === 0 ? "disabled" : ""}>⬆️</button>
       <button class="minibtn" data-turnmove="${i}|down" ${i === upcoming.length - 1 ? "disabled" : ""}>⬇️</button>
     </div>`; }).join("")}</div></details>`;
