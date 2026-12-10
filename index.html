@@ -1155,12 +1155,7 @@ function renderLanding() {
       </div>
       </div>`}
     </div>
-    <div class="card">
-      <h3>${IS_ADMIN_PAGE ? "Admin ka kaam" : "Kaise join karna hai"}</h3>
-      <p class="sub">${IS_ADMIN_PAGE
-        ? "Room banao → teams add karo → players CSV se dalo → rounds set karo → har owner ko join link, room code aur us ki team key bhejo → Start Drafting. Admin key apne paas rakho."
-        : "Room code dalo → Join as Owner dabao → apna naam likho → apni team choose karke team key dalo. Jab tumhari bari aayegi, us round ki category se player pick karna hoga."}</p>
-    </div>`;
+    `;
   const contBtn = $("#continueBtn");
   if (contBtn) contBtn.onclick = () => {
     try {
@@ -1346,7 +1341,7 @@ function attachRoom(code) {
   const local = loadLocal(code);
   if (local && local.room) {
     room = normalizeRoom(local.room);
-    isHost = room.hostId === clientId;
+    isHost = !spectator && room.hostId === clientId;
     pendingSync = !!local.pending;
     const mySeat0 = teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat0 ? mySeat0.id : null;
@@ -1366,7 +1361,7 @@ function attachRoom(code) {
       if (isOnline) syncPending();
     } else {
       room = normalizeRoom(val); // latest confirmed draft restore
-      isHost = room.hostId === clientId;
+      isHost = !spectator && room.hostId === clientId;
       pendingSync = false;
     }
     saveLocal();
@@ -1582,6 +1577,7 @@ function renderVerifyTeam(t) {
 }
 function renderLobby() {
   const s = room.settings;
+  const keepScroll = window.scrollY;
   const myTeam = myTeamId ? room.teams[myTeamId] : null;
   app.innerHTML = `
     <div class="hero">
@@ -1669,6 +1665,8 @@ function renderLobby() {
   const sb = $("#startBtn"); if (sb) sb.onclick = hostStart;
   const lat = $("#lobbyAddTeam"); if (lat) lat.onclick = adminAddTeam;
   const sat = $("#setupAddTeam"); if (sat) sat.onclick = adminAddTeam;
+  app.querySelectorAll("[data-deleteteam]").forEach(b =>
+    b.onclick = () => adminRemoveTeam(b.dataset.deleteteam));
   const cwl = $("#copyWatchLink");
   if (cwl) cwl.onclick = () => copyText(shareLink + "&watch=1",
     "👀 Watch link copy ho gaya — players ko bhej do");
@@ -1709,6 +1707,7 @@ function renderLobby() {
       location.origin + location.pathname + "?room=" + roomCode + "&watch=1",
       "🔴 Watch Live link copy ho gaya");
   }
+  if (keepScroll > 0) window.scrollTo(0, keepScroll);
 }
 function hostSetupHtml() {
   const s = room.settings;
@@ -1797,21 +1796,23 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
   </details>
   <details class="card" open>
     <summary>🛡️ Teams ke naam</summary>
-    <button class="btn btn-dark mb" id="setupAddTeam">➕ Team add karo (abhi ${teamList().length} hain)</button>
+    <button class="btn btn-green mb" id="setupAddTeam" style="font-size:17px;padding:15px">➕ Team add karo (abhi ${teamList().length} hain)</button>
     ${teamList().map(t => `
       <div class="grid2">
         <div><label class="fld">Team ka naam</label>
           <input type="text" data-teamname="${t.id}" value="${esc(t.name)}" maxlength="32"></div>
         <div><label class="fld">Owner ka naam</label>
           <input type="text" data-teamowner="${t.id}" value="${esc(t.ownerName || "")}" maxlength="32" placeholder="Owner ka naam"></div>
-      </div>`).join("")}
+      </div>
+      ${teamList().length > 2 ? `<button class="minibtn red mb" data-deleteteam="${t.id}">
+        🗑️ ${esc(t.name)} delete karo</button>` : ""}`).join("")}
     <button class="btn btn-dark mt" id="saveTeams">Team names save karo</button>
     <div class="btnrow">
       <button class="btn btn-dark" id="csvImportTeamsBtn">📥 CSV file se import</button>
       <button class="btn btn-white" id="csvExportTeamsBtn">📤 Teams CSV export</button>
     </div>
     <input type="file" id="csvTeamsFile" accept=".csv,text/csv" style="display:none">
-    <p class="sub small">CSV format: <b>Team,City</b> — har line ek team, order ke hisab se naam lag jayenge.</p>
+    <p class="sub small">CSV format: <b>Team,Owner</b> — har line ek team, order ke hisab se naam lag jayenge.</p>
   </details>
   <details class="card" open>
     <summary>👥 Players list (${playerList().length})</summary>
@@ -1853,6 +1854,13 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
   </details>`;
 }
 function bindHostSetup() {
+  app.querySelectorAll("details.card").forEach(d => {
+    d.querySelectorAll("button").forEach(b => {
+      if (/save/i.test(b.id || "")) b.addEventListener("click", () => {
+        setTimeout(() => { d.open = false; }, 350);
+      });
+    });
+  });
   const push = () => roomRef.update({ settings: room.settings, teams: room.teams, players: room.players });
   $("#saveSettings").onclick = () => {
     const s = room.settings;
