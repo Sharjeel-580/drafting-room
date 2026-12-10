@@ -876,16 +876,20 @@ async function sha256Hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
-async function adminUnlocked() {
-  if (localStorage.getItem("dr_admin_ok") === ADMIN_PASS_HASH) return true;
-  const pass = prompt("👑 Admin PIN likho (room sirf admin bana sakta hai):");
-  if (!pass) return false;
-  if (await sha256Hex(pass.trim()) === ADMIN_PASS_HASH) {
-    localStorage.setItem("dr_admin_ok", ADMIN_PASS_HASH);
-    return true;
+const ADMIN_ID = "dazy";
+function isAdminLoggedIn() {
+  return localStorage.getItem("dr_admin_ok") === ADMIN_PASS_HASH;
+}
+async function adminLogin(id, pass) {
+  if (String(id || "").trim().toLowerCase() !== ADMIN_ID) {
+    toast("❌ Login ID ghalat hai"); return false;
   }
-  toast("❌ Admin PIN ghalat hai");
-  return false;
+  if (await sha256Hex(String(pass || "").trim()) !== ADMIN_PASS_HASH) {
+    toast("❌ Password ghalat hai"); return false;
+  }
+  localStorage.setItem("dr_admin_ok", ADMIN_PASS_HASH);
+  toast("👑 Welcome, Dazy!");
+  return true;
 }
 function renderLanding() {
   screen = "landing"; mode = null; room = null; myTeamId = null; isHost = false;
@@ -907,7 +911,7 @@ function renderLanding() {
       <b>Multiplayer setup pending.</b> Solo mode is ready to play right now.
       To enable rooms (owners joining online), paste your free Firebase config
       into this file once — full steps are in the setup guide.</div>`}
-    ${IS_ADMIN_PAGE && localStorage.getItem("dr_last_room") ? (() => {
+    ${IS_ADMIN_PAGE && isAdminLoggedIn() && localStorage.getItem("dr_last_room") ? (() => {
       try {
         const last = JSON.parse(localStorage.getItem("dr_last_room"));
         return `<div class="card">
@@ -919,9 +923,19 @@ function renderLanding() {
       } catch (e) { return ""; }
     })() : ""}
     <div class="card">
-      ${IS_ADMIN_PAGE ? `
+      ${IS_ADMIN_PAGE && !isAdminLoggedIn() ? `
+      <h3 style="margin-top:0">🔐 Admin login</h3>
+      <label class="fld">Login ID</label>
+      <input type="text" id="adminIdInput" placeholder="Login ID" autocomplete="username">
+      <label class="fld">Password</label>
+      <input type="password" id="adminPassInput" placeholder="Password" autocomplete="current-password"
+        style="width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:12px;
+        font-size:16px;font-family:inherit;background:var(--card);color:var(--ink)">
+      <button class="btn btn-green mt" id="adminLoginBtn2">👑 Login karo</button>
+      <div class="divider">ya code se join karo</div>` : IS_ADMIN_PAGE ? `
       <button class="btn btn-green" id="createBtn">👑 Create Room (admin)</button>
       <button class="btn btn-white" id="soloBtn">🏏 Play Solo (vs AI) — test</button>
+      <button class="btn btn-white" id="adminLogoutBtn">🚪 Admin logout</button>
       <div class="divider">ya code se join karo</div>
       <input type="text" id="joinCode" class="codeinput" placeholder="CODE" maxlength="6"
         value="${esc(joinCode)}" autocomplete="off">
@@ -961,9 +975,24 @@ function renderLanding() {
   };
   const soloBtn = $("#soloBtn"); if (soloBtn) soloBtn.onclick = renderSoloPick;
   const createBtn = $("#createBtn");
-  if (createBtn) createBtn.onclick = async () => {
+  if (createBtn) createBtn.onclick = () => {
     if (!firebaseReady()) return toast("Pehle Firebase setup karo — guide dekho");
-    if (await adminUnlocked()) createRoom();
+    createRoom();
+  };
+  const loginBtn = $("#adminLoginBtn2");
+  if (loginBtn) loginBtn.onclick = async () => {
+    if (await adminLogin($("#adminIdInput").value, $("#adminPassInput").value))
+      renderLanding();
+  };
+  const passInp = $("#adminPassInput");
+  if (passInp) passInp.addEventListener("keydown", e => {
+    if (e.key === "Enter" && loginBtn) loginBtn.click();
+  });
+  const logoutBtn = $("#adminLogoutBtn");
+  if (logoutBtn) logoutBtn.onclick = () => {
+    localStorage.removeItem("dr_admin_ok");
+    toast("Admin logout ho gaya");
+    renderLanding();
   };
   $("#joinBtn").onclick = () => joinRoom($("#joinCode").value.trim(), false);
   $("#watchBtn").onclick = () => joinRoom($("#joinCode").value.trim(), true);
