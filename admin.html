@@ -1591,6 +1591,8 @@ function renderLobby() {
   const s = room.settings;
   const keepScroll = window.scrollY;
   const myTeam = myTeamId ? room.teams[myTeamId] : null;
+  const shareLink = location.origin +
+    location.pathname.replace(/admin\.html$/, "") + "?room=" + roomCode;
   app.innerHTML = `
     <div class="hero">
       <div class="livebadge"><i></i>LIVE DRAFTING</div>
@@ -2074,6 +2076,7 @@ function downloadCsv(filename, rows) {
   toast("📤 CSV download ho gayi: " + filename);
 }
 function parseCsvRows(text) {
+  text = String(text || "").replace(/^\uFEFF/, "");
   const rows = []; let row = [], cell = "", q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -2100,14 +2103,14 @@ function playersFromRows(rows) {
   rows.forEach(parts => {
     parts = parts.map(x => String(x).trim());
     if (!parts[0] || /^(name|player|player name)$/i.test(parts[0])) return;
-    let local = !/\b(intl|international|overseas|foreign)\b/i.test(parts.join(" "));
+    let local = !/\b(intl|international|overseas|foreign|non[-\s]?local)\b/i.test(parts.join(" "));
     parts.forEach(v => {
       if (/^(local|yes|true)$/i.test(v)) local = true;
-      if (/^(intl|international|overseas|foreign|no|false)$/i.test(v)) local = false;
+      if (/^(non[-\s]?local|intl|international|overseas|foreign|no|false)$/i.test(v)) local = false;
     });
     const basePart = parts.slice(1).find(v => /^\d+(\.\d+)?$/.test(v));
     out.push({ id: "p" + uid(), name: parts[0], category: parts[1] || "Custom",
-      role: parts[2] || "Bat", local, base: parseFloat(basePart) || 0.5,
+      role: parts[2] || "Bat", local, base: basePart != null ? parseFloat(basePart) : 0.5,
       status: "pending", soldTo: null, soldPrice: null, order: order++ });
   });
   return out;
@@ -2334,6 +2337,7 @@ function bindAllPlayersSearch() {
   };
 }
 function squadChipsHtml(team) {
+  const s = room.settings;
   const ids = Object.keys(team.squad || {});
   if (!ids.length) return `<div class="squadchips"><span class="sub small">Abhi koi player nahi</span></div>`;
   return `<div class="squadchips">${ids
@@ -2427,7 +2431,7 @@ function renderPickDraft() {
           <div class="grow"><b>${esc(pl.name)}</b> ${catPill(pl.category)}
           <span class="muted small">· ${esc(pl.role)} · ${pl.local ? "🇵🇰 Local" : "🌍 Intl"}${s.mode === "auction" ? ` · ${fmt(pl.base, s.currency)}` : ""}${why ? " · " + why : ""}</span>
           ${picked ? `<br><span class="pill pill-emerging">✅ Picked by ${esc(pickedBy)}</span>` : ""}</div>
-          <button class="pickbtn" data-pickplayer="${pl.id}" ${ok ? "" : "disabled"}>${picked ? "Picked" : "Pick"}</button>
+          ${spectator ? "" : `<button class="pickbtn" data-pickplayer="${pl.id}" ${ok ? "" : "disabled"}>${picked ? "Picked" : "Pick"}</button>`}
         </div>`;
       }).join("") || `<p class="sub small">Is round mein koi player nahi</p>`}
       </div>
