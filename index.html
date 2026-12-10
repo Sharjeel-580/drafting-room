@@ -211,7 +211,7 @@
   .timerbar { height: 100%; background: var(--green); border-radius: 999px; width: 100%; transition: width .12s linear; }
   .timerbar.low { background: var(--red); }
   .statgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
-  .stat { background: #f4f8f4; border-radius: 12px; padding: 10px 6px; text-align: center; }
+  .stat { background: #12294d; border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; text-align: center; }
   .stat .v { font-size: 18px; font-weight: 900; }
   .stat .k { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .6px; margin-top: 2px; }
   .squadlist { list-style: none; }
@@ -1631,7 +1631,6 @@ function renderLobby() {
     ${myTeamId && !isHost ? allPlayersHtml() : ""}
     ${isHost ? wizardHeaderHtml() : ""}
     ${isHost && adminWizardStep === 2 ? shareStepHtml() : ""}
-    ${isHost && adminWizardStep === 1 ? adminPanelHtml("lobby") : ""}
     ${isHost && adminWizardStep === 1 ? hostSetupHtml() : ""}
     ${isHost && adminWizardStep === 1 ? `<button class="btn btn-green"
       id="wizardNextBtn" style="font-size:17px;padding:16px">
@@ -1669,6 +1668,7 @@ function renderLobby() {
   };
   const sb = $("#startBtn"); if (sb) sb.onclick = hostStart;
   const lat = $("#lobbyAddTeam"); if (lat) lat.onclick = adminAddTeam;
+  const sat = $("#setupAddTeam"); if (sat) sat.onclick = adminAddTeam;
   const cwl = $("#copyWatchLink");
   if (cwl) cwl.onclick = () => copyText(shareLink + "&watch=1",
     "👀 Watch link copy ho gaya — players ko bhej do");
@@ -1713,8 +1713,8 @@ function renderLobby() {
 function hostSetupHtml() {
   const s = room.settings;
   return `
-  <details class="card" id="settingsCard">
-    <summary>⚙️ Drafting settings (host)</summary>
+  <details class="card" id="settingsCard" open>
+    <summary>🏆 Tournament details</summary>
     <label class="fld">🏆 Tournament ka naam</label>
     <input type="text" id="setTournament" value="${esc(s.tournamentName || "")}"
       placeholder="Maslan My Cricket League Season 2" maxlength="60">
@@ -1747,7 +1747,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     <button class="btn btn-dark mt" id="saveSettings">Settings save karo</button>
   </details>
   <details class="card" ${s.mode === "pick" ? "open" : ""}>
-    <summary>🎯 Drafting rounds — category aur picks (admin)</summary>
+    <summary>🎯 Rounds aur picks — Platinum / Diamond / Gold / Silver / Emerging</summary>
     <p class="sub small mb">PSL style: pehle pehle round ki category se har team bari bari
     player uthayegi, phir agla round. Maslan <b>Platinum ×1 → Diamond ×2 → Gold ×3 → Silver ×4 → Emerging ×4</b>.
     Category ka naam players wali category se bilkul same likho.</p>
@@ -1768,8 +1768,8 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     <p class="sub small">Total squad size: <b>${planSquadSize()} players</b> per team
     (${draftPlan().map(r => esc(r.category) + " ×" + r.picks).join(" → ")})</p>
   </details>
-  <details class="card">
-    <summary>🎯 Picks ka order — har pick par team choose karo (admin)</summary>
+  <details class="card" open>
+    <summary>🔢 Teams ka sequence — click karke change karo</summary>
     <p class="sub small mb">Teams ki bari kis tarteeb se aayegi. Default: pehle
     <b>1, 2, 3</b> phir <b>3, 2, 1</b> phir <b>2, 3, 1</b> — har pick ke dropdown se
     koi bhi team laga sakte ho, phir save karo.</p>
@@ -1795,8 +1795,9 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
       <button class="btn btn-white" id="resetPickOrderBtn">Default order (1,2,3 → 3,2,1 → 2,3,1)</button>
     </div>
   </details>
-  <details class="card">
-    <summary>🛡️ Team names (host)</summary>
+  <details class="card" open>
+    <summary>🛡️ Teams ke naam</summary>
+    <button class="btn btn-dark mb" id="setupAddTeam">➕ Team add karo (abhi ${teamList().length} hain)</button>
     ${teamList().map(t => `
       <div class="grid2">
         <div><label class="fld">Team ka naam</label>
@@ -1812,8 +1813,8 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     <input type="file" id="csvTeamsFile" accept=".csv,text/csv" style="display:none">
     <p class="sub small">CSV format: <b>Team,City</b> — har line ek team, order ke hisab se naam lag jayenge.</p>
   </details>
-  <details class="card">
-    <summary>👥 Players (${playerList().length}) — add / import (host)</summary>
+  <details class="card" open>
+    <summary>👥 Players list (${playerList().length})</summary>
     <p class="sub small mb">Apni league ke players dalne ke liye neeche list paste karo —
     har line mein ek player. Format: <b>Name, Category, Role, Base</b>
     (Category/Role/Base optional). Misal: <i>Ali Raza, Gold, AR, 0.9</i></p>
