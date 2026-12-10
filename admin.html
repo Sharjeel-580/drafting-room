@@ -1850,10 +1850,10 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
         <input type="number" id="setSquadMax" value="${s.squadMax}" min="1"></div>
       <div><label class="fld">Squad min</label>
         <input type="number" id="setSquadMin" value="${s.squadMin}" min="1"></div>
-      <div><label class="fld">Overseas max</label>
-        <input type="number" id="setOverseas" value="${s.overseasMax}" min="0"></div>
       <div><label class="fld">Bid timer (seconds)</label>
         <input type="number" id="setTimer" value="${s.timerSec}" min="5"></div>` : ""}
+      <div><label class="fld">🌍 Overseas / Non-Local max per team</label>
+        <input type="number" id="setOverseas" value="${s.overseasMax}" min="0" max="30"></div>
 
     </div>
     <label class="fld">⏳ Pick ke baad wait (seconds) — animation ke baad next pick</label>
@@ -1994,9 +1994,10 @@ function bindHostSetup() {
       s.currency = $("#setCurrency").value.trim() || "Cr";
       s.squadMax = Math.max(1, parseInt($("#setSquadMax").value) || 16);
       s.squadMin = Math.max(1, parseInt($("#setSquadMin").value) || 11);
-      s.overseasMax = Math.max(0, parseInt($("#setOverseas").value) || 0);
       s.timerSec = Math.max(5, parseInt($("#setTimer").value) || 15);
     }
+    if ($("#setOverseas"))
+      s.overseasMax = Math.max(0, parseInt($("#setOverseas").value) || 0);
     const pwInp = parseInt($("#setPickWait").value);
     s.pickWaitSec = isFinite(pwInp) ? Math.max(0, Math.min(30, pwInp)) : 6;
     s.aiFill = false; s.unsoldRound = $("#setUnsold").checked;
