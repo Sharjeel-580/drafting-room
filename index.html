@@ -1675,7 +1675,35 @@ function renderLobby() {
   };
   const sb = $("#startBtn"); if (sb) sb.onclick = hostStart;
   const lat = $("#lobbyAddTeam"); if (lat) lat.onclick = adminAddTeam;
-  const sat = $("#setupAddTeam"); if (sat) sat.onclick = adminAddTeam;
+  const sat = $("#setupAddTeam");
+  if (sat) sat.onclick = e => { e.preventDefault(); e.stopPropagation(); adminAddTeam(); };
+  document.querySelectorAll("details.card").forEach(d => {
+    d.addEventListener("toggle", () => {
+      if (d.open) document.querySelectorAll("details.card").forEach(o => {
+        if (o !== d) o.open = false;
+      });
+    });
+  });
+  const stc = $("#setTeamCount");
+  if (stc) stc.onchange = () => {
+    let want = Math.max(2, Math.min(16, parseInt(stc.value) || teamList().length));
+    while (teamList().length < want) {
+      const teams = teamList(); let n = teams.length;
+      while (room.teams["t" + n]) n++;
+      room.teams["t" + n] = { id: "t" + n, name: "Team " + (teams.length + 1), city: "",
+        color: TEAM_COLORS[teams.length % TEAM_COLORS.length], ownerId: null,
+        ownerName: "", isAI: false, purseLeft: room.settings.purse,
+        squad: {}, overseas: 0, key: genTeamKey() };
+    }
+    while (teamList().length > want) {
+      const teams = teamList();
+      const last = teams[teams.length - 1];
+      if (last.ownerId) break;
+      delete room.teams[last.id];
+    }
+    auctionSig = ""; commitAll(); render();
+    toast("🛡️ Ab " + teamList().length + " teams hain");
+  };
   app.querySelectorAll("[data-deleteteam]").forEach(b =>
     b.onclick = () => adminRemoveTeam(b.dataset.deleteteam));
   const cwl = $("#copyWatchLink");
@@ -1747,6 +1775,8 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
         <input type="number" id="setTimer" value="${s.timerSec}" min="5"></div>` : ""}
 
     </div>
+    <label class="fld">🛡️ Kitni teams hain?</label>
+    <input type="number" id="setTeamCount" value="${teamList().length}" min="2" max="16">
     <label class="fld">Drafting mode</label>
     <select id="setMode">
       <option value="pick" ${s.mode === "pick" ? "selected" : ""}>🎯 Drafting — har team ki bari, player pick kare</option>
@@ -1756,7 +1786,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
       Unsold players ka Round 2 ho</label>
     <button class="btn btn-dark mt" id="saveSettings">Settings save karo</button>
   </details>
-  <details class="card" ${s.mode === "pick" ? "open" : ""}>
+  <details class="card">
     <summary>🎯 Rounds aur picks — Platinum / Diamond / Gold / Silver / Emerging</summary>
     <p class="sub small mb">PSL style: pehle pehle round ki category se har team bari bari
     player uthayegi, phir agla round. Maslan <b>Platinum ×1 → Diamond ×2 → Gold ×3 → Silver ×4 → Emerging ×4</b>.
@@ -1778,7 +1808,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     <p class="sub small">Total squad size: <b>${planSquadSize()} players</b> per team
     (${draftPlan().map(r => esc(r.category) + " ×" + r.picks).join(" → ")})</p>
   </details>
-  <details class="card" open>
+  <details class="card">
     <summary>🔢 Teams ka sequence — click karke change karo</summary>
     <p class="sub small mb">Teams ki bari kis tarteeb se aayegi. Default: pehle
     <b>1, 2, 3</b> phir <b>3, 2, 1</b> phir <b>2, 3, 1</b> — har pick ke dropdown se
@@ -1805,9 +1835,10 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
       <button class="btn btn-white" id="resetPickOrderBtn">Default order (1,2,3 → 3,2,1 → 2,3,1)</button>
     </div>
   </details>
-  <details class="card" open>
-    <summary>🛡️ Teams ke naam</summary>
-    <button class="btn btn-green mb" id="setupAddTeam" style="font-size:17px;padding:15px">➕ Team add karo (abhi ${teamList().length} hain)</button>
+  <details class="card">
+    <summary>🛡️ Teams ke naam (${teamList().length})
+      <button class="minibtn" id="setupAddTeam" title="Team add karo"
+        style="float:right;font-size:18px;padding:2px 12px">+</button></summary>
     ${teamList().map(t => `
       <div class="grid2">
         <div><label class="fld">Team ka naam</label>
@@ -1825,7 +1856,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     <input type="file" id="csvTeamsFile" accept=".csv,text/csv" style="display:none">
     <p class="sub small">CSV format: <b>Team,Owner</b> — har line ek team, order ke hisab se naam lag jayenge.</p>
   </details>
-  <details class="card" open>
+  <details class="card">
     <summary>👥 Players list (${playerList().length})</summary>
     <p class="sub small mb">Apni league ke players dalne ke liye neeche list paste karo —
     har line mein ek player. Format: <b>Name, Category, Role, Base</b>
