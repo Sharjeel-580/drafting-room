@@ -618,6 +618,7 @@ function advancePickTurn() {
       a.turnTeamId = null; a.pickIndex++; continue;
     }
     a.round = entry.round; a.category = entry.label || entry.category;
+    a.awaitingNext = false;
     a.currentPlayerId = null; a.currentBid = 0; a.leadingTeamId = null; a.passedBy = {};
     a.timerEndsAt = nowMs() + room.settings.timerSec * 1000;
     auctionSig = ""; commitAll(); render(); return;
@@ -655,8 +656,13 @@ function applyPick(teamId, playerId) {
   flashUntil = Date.now() + 2200; sndSold();
   room.auction.pickIndex++;
   room.auction.turnTeamId = null;
-  auctionSig = ""; commitAll(); render();
-  setTimeout(() => { if (room && room.status === "live") advancePickTurn(); }, 900);
+  if (mode === "solo") {
+    auctionSig = ""; commitAll(); render();
+    setTimeout(() => { if (room && room.status === "live") advancePickTurn(); }, 1400);
+  } else {
+    room.auction.awaitingNext = true;
+    auctionSig = ""; commitAll(); render();
+  }
   return true;
 }
 function requestPick(playerId) {
@@ -1789,7 +1795,7 @@ function renderPickDraft() {
   const myTurn = myTeamId && a.turnTeamId === myTeamId && room.status === "live";
   const myTeam = myTeamId ? room.teams[myTeamId] : null;
   const flashing = Date.now() < flashUntil && flashData;
-  const sig = ["pick", room.status, a.pickIndex, a.turnTeamId, room.log.length,
+  const sig = ["pick", room.status, a.pickIndex, a.turnTeamId, a.awaitingNext ? 1 : 0, room.log.length,
     room.log[0] ? room.log[0].t : 0, flashing ? flashData.big + flashData.to : "",
     myTeamId, teamList().reduce((n, t) => n + squadCount(t), 0)].join("|");
   if (sig === auctionSig) return;
@@ -1810,6 +1816,14 @@ function renderPickDraft() {
       ${s.tournamentName ? `<b>🏆 ${esc(s.tournamentName)}</b> · ` : ""}<b>Room ${esc(roomCode)}</b> <span class="muted small">· 🎯 Drafting
       ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span></div>` : ""}
     ${flashing ? flashHtml() : ""}
+    ${a.awaitingNext && room.status === "live" ? `<div class="card" style="text-align:center">
+      <div style="font-size:34px">⏳</div>
+      <h3>${isHost ? "Pick ho gayi — jab tayyar ho, next pick start karo" :
+        "Admin next pick start karega…"}</h3>
+      <p class="sub small">Tab tak squads aur baqi players neeche dekh sakte ho.</p>
+      ${isHost ? `<button class="btn btn-green mt" id="nextPickBtn" style="font-size:17px;padding:16px">
+        ▶️ Next pick start karo</button>` : ""}
+    </div>` : ""}
     ${turnTeam ? `<div class="turnbanner ${turnChanged ? "animate" : ""}"
         style="background:linear-gradient(145deg, ${turnTeam.color}, var(--green-deep))">
         <div class="tsub">${myTurn ? "🎯 TUMHARI PICK HAI" : "🎯 AB PICK KI BARI"}</div>
@@ -1883,6 +1897,7 @@ function renderPickDraft() {
       </div>
     </div>`;
   bindAllPlayersSearch();
+  const npb = $("#nextPickBtn"); if (npb) npb.onclick = hostNextPick;
   const elb2 = $("#exportLogBtn"); if (elb2) elb2.onclick = exportLogCsv;
   app.querySelectorAll("[data-pickplayer]").forEach(b =>
     b.onclick = () => requestPick(b.dataset.pickplayer));
@@ -2033,6 +2048,9 @@ function adminPanelHtml(context) {
     ${top ? `<p class="sub small">🔥 Sab se mehnga: <b>${esc(top.name)}</b> — ${fmt(top.soldPrice, s.currency)} (${esc(room.teams[top.soldTo] ? room.teams[top.soldTo].name : "")})</p>` : ""}
     ${unsold.length ? `<p class="sub small">❌ Unsold: ${unsold.map(pl => esc(pl.name)).join(", ")}</p>` : ""}
     ${context === "auction" ? `<h3 class="mt">${s.mode === "pick" ? "Pick control" : "Auction control"}</h3>
+    ${room.settings.mode === "pick" && a.awaitingNext && room.status === "live" ?
+      `<div class="hostbar"><button id="admNextPick" style="background:var(--green);color:#fff;border-color:var(--green)">
+        ▶️ Next pick start karo</button></div>` : ""}
     <div class="hostbar">
       <button id="pauseBtn">${room.status === "paused" ? "▶️ Resume" : "⏸️ Pause"}</button>
       <button id="skipBtn">${s.mode === "pick" ? "⏭️ Skip pick" : "⏭️ Skip player"}</button>
@@ -2211,6 +2229,7 @@ function bindAdminPanel() {
     teamList().map(t => t.name + ": " + (t.key || "—")).join("\n"),
     "Sab keys copy ho gayin — owners ko bhej do");
   app.querySelectorAll("[data-aitoggle]").forEach(b => b.onclick = () => adminToggleAI(b.dataset.aitoggle));
+  const anp = $("#admNextPick"); if (anp) anp.onclick = hostNextPick;
   const tm = $("#admTimer"); if (tm) tm.onclick = adminAddTime;
   const tr = $("#admTimerReset"); if (tr) tr.onclick = adminResetTimer;
   const r2 = $("#admRound2Toggle"); if (r2) r2.onclick = adminToggleRound2;
@@ -2319,13 +2338,19 @@ function hostPauseToggle() {
   }
   auctionSig = ""; commitAll(); render();
 }
+function hostNextPick() {
+  if (!isHost || room.status !== "live" || room.settings.mode !== "pick") return;
+  room.auction.awaitingNext = false;
+  auctionSig = ""; advancePickTurn();
+}
 function hostSkip() {
   if (room.status !== "live" && room.status !== "paused") return;
   if (room.settings.mode === "pick") {
     const t = room.teams[room.auction.turnTeamId];
     addLog("⏭️ Admin ne " + (t ? t.name : "") + " ki pick skip kar di", "info");
     room.status = "live"; room.auction.pickIndex++;
-    auctionSig = ""; advancePickTurn(); return;
+    room.auction.turnTeamId = null; room.auction.awaitingNext = true;
+    auctionSig = ""; commitAll(); render(); return;
   }
   room.status = "live";
   room.auction.leadingTeamId = null; room.auction.currentBid = 0;
