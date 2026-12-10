@@ -312,6 +312,7 @@
     font-size: 14.5px; font-weight: 700; }
   .activity .item:first-child { font-size: 16px; }
   body.cleanmode .hideclean { display: none !important; }
+  body.spectator .hideclean { display: none !important; }
   body.cleanmode .turnbanner .tname-big { font-size: 44px; }
   body.cleanmode .soldflash .big { font-size: 52px; }
   body.cleanmode .soldflash .to { font-size: 30px; }
@@ -518,7 +519,7 @@ let myTeamId = null;              // seat I own (null = spectator / not picked)
 let isHost = false;
 let soloMode = "pick";   // solo: pick (drafting) | auction
 let pendingKeyTeamId = null; // lobby: team whose key is being entered
-let pendingAutoJoin = null, verifyShown = false;  // share link se aya owner: {teamId, key}
+let pendingAutoJoin = null, verifyShown = false, ownerMode = false;  // share link se aya owner: {teamId, key}
 let editingPlayerId = null;  // host: player edit ho raha hai
 function teamJoinLink(t) {
   const base = location.origin + location.pathname.replace(/admin\.html$/, "");
@@ -1341,7 +1342,7 @@ function attachRoom(code) {
   const local = loadLocal(code);
   if (local && local.room) {
     room = normalizeRoom(local.room);
-    isHost = !spectator && room.hostId === clientId;
+    isHost = !spectator && !ownerMode && room.hostId === clientId;
     pendingSync = !!local.pending;
     const mySeat0 = teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat0 ? mySeat0.id : null;
@@ -1357,13 +1358,14 @@ function attachRoom(code) {
     if (localSnap && localSnap.pending && (localSnap.version || 0) > serverVersion &&
         localSnap.room && localSnap.room.hostId === clientId) {
       room = normalizeRoom(localSnap.room); // admin confirmed local priority
-      isHost = true; pendingSync = true;
+      isHost = !ownerMode && !spectator; pendingSync = true;
       if (isOnline) syncPending();
     } else {
       room = normalizeRoom(val); // latest confirmed draft restore
-      isHost = !spectator && room.hostId === clientId;
+      isHost = !spectator && !ownerMode && room.hostId === clientId;
       pendingSync = false;
     }
+    document.body.classList.toggle("spectator", !!spectator);
     saveLocal();
     if (isHost) localStorage.setItem("dr_last_room", JSON.stringify({
       code, name: room.settings.tournamentName || "", t: Date.now() }));
@@ -1439,6 +1441,8 @@ async function createRoom() {
 }
 async function joinRoom(code, watch) {
   code = (code || "").trim();
+  const om = sessionStorage.getItem("dr_owner_mode") || "";
+  if (!watch && om.startsWith(code + ":")) ownerMode = true;
   if (!code) return toast("Room code likho");
   if (!firebaseReady()) return toast("Multiplayer setup pending hai");
   toast("Connect ho raha hai…");
@@ -1569,6 +1573,8 @@ function renderVerifyTeam(t) {
     const ownerName = $("#verifyOwnerName").value.trim();
     if (ownerName) { myName = ownerName; localStorage.setItem("dr_name", myName); }
     spectator = false;
+    ownerMode = true;
+    sessionStorage.setItem("dr_owner_mode", roomCode + ":" + t.id);
     pendingAutoJoin = null;
     roomRef.child("teams/" + t.id).update({
       ownerId: clientId, ownerName: myName || t.ownerName || "Owner", isAI: false });
@@ -1622,8 +1628,7 @@ function renderLobby() {
       <h3>Tum live drafting dekh rahe ho</h3>
       <p class="sub small">Drafting start hote hi har team ki bari ka animated banner,
       pick par firework aur "Picked by" yahin aayega. Neeche teams, squads aur
-      saare players dekh sakte ho.</p></div>
-      ${allPlayersHtml()}` : ""}
+      </p></div>` : ""}
     ${myTeamId && !isHost ? allPlayersHtml() : ""}
     ${isHost ? wizardHeaderHtml() : ""}
     ${isHost && adminWizardStep === 2 ? shareStepHtml() : ""}
@@ -2995,6 +3000,8 @@ function render() {
   const q = new URLSearchParams(location.search);
   const code = q.get("room"), teamId = q.get("team"), key = q.get("key");
   if (code && teamId && key && !IS_ADMIN_PAGE) {
+    ownerMode = true;
+    sessionStorage.setItem("dr_owner_mode", code + ":" + teamId);
     pendingAutoJoin = { teamId, key };
     joinRoom(code, false);
   } else if (code && q.get("watch") && !IS_ADMIN_PAGE) {
