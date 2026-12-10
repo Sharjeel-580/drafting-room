@@ -773,25 +773,48 @@ function stopLoops() { clearInterval(tickInt); clearInterval(aiInt); tickInt = a
 
 /* ---------------- Screens: landing & solo pick ---------------- */
 function firebaseReady() { return !!FIREBASE_CONFIG && typeof firebase !== "undefined"; }
+/* Main admin panel sirf ?admin wale link par khulta hai.
+   Owners wale link par sirf join hai — na solo, na room create. */
+const IS_ADMIN_PAGE = new URLSearchParams(location.search).has("admin");
+const ADMIN_PASS_HASH = "fcb55bd7a875b7f3b000d0a39e3b55d802fe7844a3a37bfad5f32cbf9eaf7e0a";
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function adminUnlocked() {
+  if (localStorage.getItem("dr_admin_ok") === ADMIN_PASS_HASH) return true;
+  const pass = prompt("👑 Admin PIN likho (room sirf admin bana sakta hai):");
+  if (!pass) return false;
+  if (await sha256Hex(pass.trim()) === ADMIN_PASS_HASH) {
+    localStorage.setItem("dr_admin_ok", ADMIN_PASS_HASH);
+    return true;
+  }
+  toast("❌ Admin PIN ghalat hai");
+  return false;
+}
 function renderLanding() {
   screen = "landing"; mode = null; room = null; myTeamId = null; isHost = false;
   stopLoops();
   const joinCode = new URLSearchParams(location.search).get("room") || "";
   app.innerHTML = `
     <div class="hero">
-      <div class="eyebrow">PLAYER DRAFTING · LIVE AUCTION</div>
-      <h1>Apni squad banao — bari bari pick karo.</h1>
-      <p>Bid against AI owners or your friends — create a room, share the code,
-      every team owner joins online, and everyone can watch the drafting live.</p>
+      <div class="eyebrow">${IS_ADMIN_PAGE ? "👑 MAIN ADMIN PANEL" : "🏏 PLAYER DRAFTING"}</div>
+      <h1>${IS_ADMIN_PAGE ? "Admin panel — room banao, drafting chalao."
+        : "Drafting join karo — apni team banao."}</h1>
+      <p>${IS_ADMIN_PAGE
+        ? "Yahan se room banta hai. Owners ko sirf join wala link bhejo — wo na solo khel sakenge, na room bana sakenge."
+        : "Admin ne jo room code aur team key bheji hai, wo dalo aur apni team join karo. Drafting live yahin chalegi."}</p>
     </div>
     ${firebaseReady() ? "" : `<div class="banner banner-warn">
       <b>Multiplayer setup pending.</b> Solo mode is ready to play right now.
       To enable rooms (owners joining online), paste your free Firebase config
       into this file once — full steps are in the setup guide.</div>`}
     <div class="card">
-      <button class="btn btn-green" id="soloBtn">🏏 Play Solo (vs AI)</button>
-      <button class="btn btn-white" id="createBtn">👥 Create Room (play with friends)</button>
-      <div class="divider">or join with a code</div>
+      ${IS_ADMIN_PAGE ? `
+      <button class="btn btn-green" id="createBtn">👑 Create Room (admin)</button>
+      <button class="btn btn-white" id="soloBtn">🏏 Play Solo (vs AI) — test</button>
+      <div class="divider">ya code se join karo</div>` : `
+      <h3 style="margin-top:0">🎯 Drafting join karo</h3>`}
       <input type="text" id="joinCode" class="codeinput" placeholder="CODE" maxlength="6"
         value="${esc(joinCode)}" autocomplete="off">
       <div class="btnrow mt">
@@ -800,16 +823,16 @@ function renderLanding() {
       </div>
     </div>
     <div class="card">
-      <h3>How it works</h3>
-      <p class="sub">Host creates a room and gets a code. Team owners join with the code,
-      pick their team, and bid live from their own phones. Empty seats can be filled
-      by AI. Anyone with the code can also join as a spectator and watch every bid.
-      Host can edit teams, players, purse and rules before starting.</p>
+      <h3>${IS_ADMIN_PAGE ? "Admin ka kaam" : "Kaise join karna hai"}</h3>
+      <p class="sub">${IS_ADMIN_PAGE
+        ? "Room banao → teams add karo → players CSV se dalo → rounds set karo → har owner ko join link, room code aur us ki team key bhejo → Start Drafting. Admin key apne paas rakho."
+        : "Room code dalo → Join as Owner dabao → apna naam likho → apni team choose karke team key dalo. Jab tumhari bari aayegi, us round ki category se player pick karna hoga."}</p>
     </div>`;
-  $("#soloBtn").onclick = renderSoloPick;
-  $("#createBtn").onclick = () => {
+  const soloBtn = $("#soloBtn"); if (soloBtn) soloBtn.onclick = renderSoloPick;
+  const createBtn = $("#createBtn");
+  if (createBtn) createBtn.onclick = async () => {
     if (!firebaseReady()) return toast("Pehle Firebase setup karo — guide dekho");
-    createRoom();
+    if (await adminUnlocked()) createRoom();
   };
   $("#joinBtn").onclick = () => joinRoom($("#joinCode").value.trim(), false);
   $("#watchBtn").onclick = () => joinRoom($("#joinCode").value.trim(), true);
