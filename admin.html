@@ -3121,6 +3121,7 @@ function renderResults() {
     </div>
     ${countersHtml()}
     ${pickHistoryHtml()}
+    ${allPlayersHtml()}
     ${sold.length && s.mode === "auction" ? `<div class="card"><h3>💰 Most expensive buys</h3>
       <ul class="squadlist">${sold.slice(0, 5).map(p => `
         <li><span><b>${esc(p.name)}</b> <span class="muted small">→ ${esc(room.teams[p.soldTo] ? room.teams[p.soldTo].name : "")}</span></span>
@@ -3152,6 +3153,7 @@ function renderResults() {
       <button class="btn btn-dark" id="homeBtn">🏠 Home</button>
       ${isHost ? `<button class="btn btn-white" id="unlockBtn">🔓 Admin: unlock squads</button>` : ""}
     </div>`}`;
+  bindAllPlayersSearch();
   const csb = $("#copySummary");
   if (csb) csb.onclick = () => copyText(summaryText(), "Summary copied");
   const esb = $("#exportSquadsBtn"); if (esb) esb.onclick = exportSquadsCsv;
