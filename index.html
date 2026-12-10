@@ -867,13 +867,21 @@ function initFirebase() {
   }
   return true;
 }
+function toArray(v) {
+  if (Array.isArray(v)) return v;
+  if (!v || typeof v !== "object") return [];
+  return Object.keys(v).sort((a, b) => (+a) - (+b)).map(k => v[k]);
+}
 function normalizeRoom(r) {
   if (!r) return r;
-  r.log = Array.isArray(r.log) ? r.log : Object.values(r.log || {});
+  r.log = toArray(r.log);
+  if (r.settings && r.settings.draftRounds)
+    r.settings.draftRounds = toArray(r.settings.draftRounds);
   r.teams = r.teams || {}; r.players = r.players || {};
   Object.values(r.teams).forEach(t => { t.squad = t.squad || {}; });
   r.auction = r.auction || { currentPlayerId: null, passedBy: {} };
   r.auction.passedBy = r.auction.passedBy || {};
+  if (r.auction.seq) r.auction.seq = toArray(r.auction.seq);
   return r;
 }
 function attachRoom(code) {
@@ -974,6 +982,13 @@ function hostStart() {
   if (!isHost || room.status !== "lobby") return;
   if (teamList().length < 2) return toast("Pehle ➕ New team add karo se kam az kam 2 teams banao");
   if (!playerList().length) return toast("Players add karo pehle");
+  if (room.settings.mode === "pick") {
+    const missing = draftPlan().filter(r =>
+      !playerList().some(pl => sameCat(pl.category, r.category)));
+    if (missing.length) return toast("⚠️ " + missing.map(r => r.category).join(", ") +
+      " category mein koi player nahi hai — pehle us category ke players add karo, " +
+      "ya 🎯 Drafting rounds mein wo round hata do");
+  }
   teamList().forEach(t => {
     if (!t.ownerId && room.settings.aiFill) { t.isAI = true; t.ownerName = "AI Owner"; }
   });
