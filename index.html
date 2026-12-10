@@ -384,16 +384,23 @@ let roomCode = null;
 let myTeamId = null;              // seat I own (null = spectator / not picked)
 let isHost = false;
 let soloMode = "auction";   // solo: auction | pick
+let pendingKeyTeamId = null; // lobby: team whose key is being entered
 let db = null, roomRef = null, serverOffset = 0;
 let tickInt = null, aiInt = null, lastTickSec = -1, flashUntil = 0, flashData = null;
 
+function genTeamKey() {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let k = "";
+  for (let i = 0; i < 6; i++) k += chars[Math.floor(Math.random() * chars.length)];
+  return k;
+}
 function freshRoom(settings, teams, players) {
   const t = {}, p = {};
   teams.forEach((tm, i) => {
     const id = "t" + i;
     t[id] = { id, name: tm.name, city: tm.city || "", color: tm.color || "#0a7a3d",
       ownerId: null, ownerName: "", isAI: false, purseLeft: settings.purse,
-      squad: {}, overseas: 0 };
+      squad: {}, overseas: 0, key: genTeamKey() };
   });
   shuffle(players).forEach((pl, i) => {
     const id = "p" + i;
@@ -868,6 +875,15 @@ function joinRoom(code, watch) {
     toast(watch ? "👀 Live drafting dekh rahe ho" : "Room join ho gaya");
   }).catch(e => toast("Join nahi hua: " + e.message));
 }
+function onPickClick(teamId) {
+  const t = room.teams[teamId];
+  if (t && t.key && !isHost && t.ownerId !== clientId) {
+    pendingKeyTeamId = teamId; renderLobby();
+    const inp = $("#teamKeyInput"); if (inp) inp.focus();
+    return;
+  }
+  pickSeat(teamId);
+}
 function pickSeat(teamId) {
   if (!roomRef || room.status !== "lobby") return;
   myName = ($("#myName") ? $("#myName").value.trim() : myName) || myName;
@@ -921,6 +937,15 @@ function renderLobby() {
       <label class="fld" style="margin-top:0">Your name (optional)</label>
       <input type="text" id="myName" placeholder="Apna naam" value="${esc(myName)}" maxlength="24">
       <h3 class="mt">Pick your team</h3>
+      ${pendingKeyTeamId && room.teams[pendingKeyTeamId] ? `<div class="banner-info" style="border-radius:14px;padding:14px;margin-bottom:12px">
+        <b>🔑 ${esc(room.teams[pendingKeyTeamId].name)}</b> ki team key likho
+        <span class="muted small">(admin ne jo key bheji hai)</span>
+        <input type="text" id="teamKeyInput" placeholder="KEY" maxlength="8"
+          style="text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:900" class="mt">
+        <div class="btnrow mt">
+          <button class="btn btn-green" id="confirmKey">Team join karo</button>
+          <button class="btn btn-white" id="cancelKey">Cancel</button>
+        </div></div>` : ""}
       ${teamList().map(t => `
         <div class="seatrow">
           <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
@@ -941,7 +966,17 @@ function renderLobby() {
     </div>
     ${isHost ? adminPanelHtml("lobby") : ""}
     ${isHost ? hostSetupHtml() : ""}`;
-  app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => pickSeat(b.dataset.pick));
+  app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => onPickClick(b.dataset.pick));
+  const ck = $("#confirmKey");
+  if (ck) ck.onclick = () => {
+    const t = room.teams[pendingKeyTeamId];
+    const entered = ($("#teamKeyInput").value || "").trim().toUpperCase();
+    if (t && entered === String(t.key || "").toUpperCase()) {
+      const id = pendingKeyTeamId; pendingKeyTeamId = null; pickSeat(id);
+    } else toast("❌ Key ghalat hai — admin se sahi key lo");
+  };
+  const xk = $("#cancelKey");
+  if (xk) xk.onclick = () => { pendingKeyTeamId = null; renderLobby(); };
   $("#leaveBtn").onclick = leaveRoom;
   const sb = $("#startBtn"); if (sb) sb.onclick = hostStart;
   const cl = $("#copyLink");
@@ -1336,11 +1371,16 @@ function adminPanelHtml(context) {
       <button id="endBtn">🏁 End drafting</button>
     </div>` : ""}
     <h3 class="mt">Teams handle karo</h3>
+    ${mode === "room" ? `<p class="sub small">🔑 Har team ki apni key hai — owner ko us ki team ki key bhejo, wohi key daal kar wo apni team join karega.</p>
+    <div class="hostbar"><button id="admCopyAllKeys">📋 Sab teams ki keys copy karo (WhatsApp ke liye)</button></div>` : ""}
     ${teams.map(t => `<div class="admteam">
       <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
       <div class="grow"><div class="tname">${esc(t.name)} ${t.id === myTeamId ? "✅" : ""}</div>
       <div class="owner">${t.isAI ? "🤖 AI Owner" : t.ownerId ? esc(t.ownerName || "Owner") : "Khali seat"}
-        · ${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${s.squadMax} pl · 🌍 ${t.overseas}/${s.overseasMax}</div></div>
+        · ${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${s.squadMax} pl · 🌍 ${t.overseas}/${s.overseasMax}
+        ${mode === "room" ? `<br>🔑 Key: <b>${esc(t.key || "—")}</b>` : ""}</div></div>
+      ${mode === "room" ? `<button class="minibtn" data-copykey="${t.id}">Copy</button>
+      <button class="minibtn" data-regenkey="${t.id}" title="Nayi key banao">${t.key ? "♻️" : "Key banao"}</button>` : ""}
       ${mode === "room" && t.ownerId && t.id !== myTeamId ? `<button class="minibtn red" data-kick="${t.id}">Seat khali karo</button>` : ""}
       ${mode === "room" && !t.ownerId ? `<button class="minibtn" data-aitoggle="${t.id}">${t.isAI ? "AI hatao" : "🤖 AI lagao"}</button>` : ""}
     </div>`).join("")}
@@ -1428,6 +1468,16 @@ function adminShuffleOrder() {
 }
 function bindAdminPanel() {
   app.querySelectorAll("[data-kick]").forEach(b => b.onclick = () => adminKick(b.dataset.kick));
+  app.querySelectorAll("[data-copykey]").forEach(b => b.onclick = () => {
+    const t = room.teams[b.dataset.copykey];
+    if (t) copyText(t.name + " key: " + (t.key || ""), t.name + " ki key copy ho gayi");
+  });
+  app.querySelectorAll("[data-regenkey]").forEach(b => b.onclick = () => adminRegenKey(b.dataset.regenkey));
+  const cak = $("#admCopyAllKeys");
+  if (cak) cak.onclick = () => copyText(
+    "🏏 Drafting Room " + roomCode + " — team keys\n" +
+    teamList().map(t => t.name + ": " + (t.key || "—")).join("\n"),
+    "Sab keys copy ho gayin — owners ko bhej do");
   app.querySelectorAll("[data-aitoggle]").forEach(b => b.onclick = () => adminToggleAI(b.dataset.aitoggle));
   const tm = $("#admTimer"); if (tm) tm.onclick = adminAddTime;
   const r2 = $("#admRound2Toggle"); if (r2) r2.onclick = adminToggleRound2;
@@ -1439,6 +1489,13 @@ function bindAdminPanel() {
   });
   app.querySelectorAll("[data-next]").forEach(b => b.onclick = () => adminBringNext(b.dataset.next));
   const rs = $("#admReset"); if (rs) rs.onclick = adminReset;
+}
+function adminRegenKey(teamId) {
+  const t = room.teams[teamId]; if (!t) return;
+  t.key = genTeamKey();
+  addLog("🔑 Admin ne " + t.name + " ki nayi key bana di", "info");
+  auctionSig = ""; commitAll(); render();
+  toast(t.name + " ki nayi key: " + t.key);
 }
 function adminKick(teamId) {
   const t = room.teams[teamId]; if (!t || !t.ownerId) return;
