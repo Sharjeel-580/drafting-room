@@ -294,11 +294,12 @@
   .pickcard .pk-label { font-size: clamp(15px, 3.5vw, 23px); font-weight: 900;
     letter-spacing: 5px; color: var(--yellow); position: relative; z-index: 2;
     animation: popIn .5s .1s cubic-bezier(.2,1.6,.4,1) both; }
-  .pickcard .pk-name { font-size: clamp(42px, 10vw, 90px); font-weight: 900;
-    line-height: 1.02; margin: 12px 0 8px; position: relative; z-index: 2;
+  .pickcard .pk-name { font-size: clamp(34px, 8.5vw, 76px); font-weight: 900;
+    line-height: 1.05; margin: 12px 0 8px; position: relative; z-index: 2;
+    overflow-wrap: anywhere; max-width: 100%;
     text-shadow: 0 5px 26px rgba(0,0,0,.5);
     animation: nameSlam .6s .15s cubic-bezier(.16,1.8,.3,1) both; }
-  @keyframes nameSlam { from { transform: scale(2.4); opacity: 0; letter-spacing: 10px; }
+  @keyframes nameSlam { from { transform: scale(1.55); opacity: 0; letter-spacing: 4px; }
     to { transform: scale(1); opacity: 1; letter-spacing: 0; } }
   .pickcard .pk-sub { font-size: clamp(14px, 3vw, 20px); font-weight: 800;
     opacity: .96; position: relative; z-index: 2;
@@ -505,7 +506,8 @@ function fmt(n, cur) {
 let toastTimer = null;
 function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.classList.remove("show"); t.textContent = ""; }, 2600);
 }
 /* Sound (WebAudio beeps, no files needed) */
 let soundOn = localStorage.getItem("dr_sound") !== "off";
@@ -1404,9 +1406,11 @@ function attachRoom(code) {
     const mySeat0 = watchMode ? null :
       teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat0 ? mySeat0.id : null;
-    if (room.status === "lobby") { screen = "lobby"; renderLobby(); }
-    else if (room.status === "done") { screen = "results"; renderResults(); }
-    else { screen = "auction"; startLoops(); render(); }
+    if (!pendingAutoJoin) {
+      if (room.status === "lobby") { screen = "lobby"; renderLobby(); }
+      else if (room.status === "done") { screen = "results"; renderResults(); }
+      else { screen = "auction"; startLoops(); render(); }
+    }
   }
   roomRef.on("value", snap => {
     const val = snap.val();
@@ -1431,12 +1435,16 @@ function attachRoom(code) {
       teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat ? mySeat.id : null;
     if (watchMode) spectator = true;
-    if (mySeat) { spectator = false; verifyShown = false; }
-    if (pendingAutoJoin && !mySeat && !verifyShown) {
+    if (mySeat) { spectator = false; verifyShown = false; pendingAutoJoin = null; }
+    if (pendingAutoJoin && !mySeat) {
       const t = room.teams[pendingAutoJoin.teamId];
       const keyOk = t && String(pendingAutoJoin.key).toUpperCase() ===
         String(t.key || "").toUpperCase();
-      if (keyOk) { verifyShown = true; renderVerifyTeam(t); return; }
+      if (keyOk) {
+        verifyShown = true;
+        if (screen !== "verify") renderVerifyTeam(t);
+        return;
+      }
       pendingAutoJoin = null;
       toast("❌ Link ghalat hai — admin se sahi link lo");
     }
@@ -1643,7 +1651,6 @@ function renderVerifyTeam(t) {
     spectator = false;
     ownerMode = true;
     sessionStorage.setItem("dr_owner_mode", roomCode + ":" + t.id);
-    pendingAutoJoin = null;
     roomRef.child("teams/" + t.id).update({
       ownerId: clientId, ownerName: myName || t.ownerName || "Owner", isAI: false });
     toast("🏏 Welcome, " + t.name + "!");
@@ -1664,9 +1671,17 @@ function teamsSquadsHtml() {
       ${squadHtml(t)}</details>`).join("")}
   </div>`;
 }
+const KEEP_INPUTS = ["setTournament","setOverseas","setPurse","setCurrency",
+  "setSquadMax","setSquadMin","setTimer","setPickWait","setMode","setUnsold",
+  "setDate","setVenue","setTeamCount"];
 function renderLobby() {
   const s = room.settings;
   const keepScroll = window.scrollY;
+  const keepVals = {};
+  if (isHost) KEEP_INPUTS.forEach(id => {
+    const el = $("#" + id);
+    if (el) keepVals[id] = el.type === "checkbox" ? el.checked : el.value;
+  });
   const myTeam = myTeamId ? room.teams[myTeamId] : null;
   const shareLink = location.origin +
     location.pathname.replace(/admin\.html$/, "") + "?room=" + roomCode;
@@ -1827,6 +1842,10 @@ function renderLobby() {
       location.origin + location.pathname.replace(/admin\.html$/, "") + "?room=" + roomCode + "&watch=1",
       "🔴 Watch Live link copy ho gaya");
   }
+  Object.entries(keepVals).forEach(([id, v]) => {
+    const el = $("#" + id);
+    if (el) { if (el.type === "checkbox") el.checked = v; else el.value = v; }
+  });
   if (keepScroll > 0) window.scrollTo(0, keepScroll);
 }
 function hostSetupHtml() {
@@ -2530,7 +2549,7 @@ function renderPickDraft() {
         <div class="owner">${esc(myTeam.ownerName || "")}</div></div>
       </div>
       <div class="statgrid">
-        <div class="stat"><div class="v">${fmt(myTeam.purseLeft, s.currency)}</div><div class="k">Purse left</div></div>
+        ${s.mode === "auction" ? `<div class="stat"><div class="v">${fmt(myTeam.purseLeft, s.currency)}</div><div class="k">Purse left</div></div>` : ""}
         <div class="stat"><div class="v">${myTeam.overseas}/${s.overseasMax}</div><div class="k">Overseas</div></div>
         <div class="stat"><div class="v">${squadCount(myTeam)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax}</div><div class="k">Squad</div></div>
       </div>
@@ -2562,7 +2581,7 @@ function renderPickDraft() {
           <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
           <div class="grow"><div class="tname">${esc(t.name)} ${t.id === myTeamId ? "✅" : ""} ${t.id === a.turnTeamId ? "🎯" : ""}</div>
           <div class="owner">${t.isAI ? "🤖 AI Owner" : esc(t.ownerName || "—")}</div></div>
-          <b>${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
+          <b>${s.mode === "auction" ? fmt(t.purseLeft, s.currency) + " · " : ""}${squadCount(t)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
         </div>
         ${squadChipsHtml(t)}
         <details><summary style="cursor:pointer" class="sub small">👀 ${esc(t.name)} ka poora squad dekho</summary>
@@ -2668,7 +2687,7 @@ function renderAuction() {
         <div class="owner">${esc(myTeam.ownerName || "")}</div></div>
       </div>
       <div class="statgrid">
-        <div class="stat"><div class="v">${fmt(myTeam.purseLeft, s.currency)}</div><div class="k">Purse left</div></div>
+        ${s.mode === "auction" ? `<div class="stat"><div class="v">${fmt(myTeam.purseLeft, s.currency)}</div><div class="k">Purse left</div></div>` : ""}
         <div class="stat"><div class="v">${myTeam.overseas}/${s.overseasMax}</div><div class="k">Overseas</div></div>
         <div class="stat"><div class="v">${squadCount(myTeam)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax}</div><div class="k">Squad</div></div>
       </div>
@@ -2680,7 +2699,7 @@ function renderAuction() {
           <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
           <div class="grow"><div class="tname">${esc(t.name)} ${t.id === myTeamId ? "✅" : ""}</div>
           <div class="owner">${t.isAI ? "🤖 AI Owner" : esc(t.ownerName || "—")}</div></div>
-          <b>${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
+          <b>${s.mode === "auction" ? fmt(t.purseLeft, s.currency) + " · " : ""}${squadCount(t)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
         </div>
         ${squadChipsHtml(t)}
         <details><summary style="cursor:pointer" class="sub small">👀 ${esc(t.name)} ka poora squad dekho</summary>
@@ -3102,7 +3121,7 @@ function renderResults() {
     ${countersHtml()}
     ${pickHistoryHtml()}
     ${activityHtml()}
-    ${sold.length ? `<div class="card"><h3>💰 Most expensive buys</h3>
+    ${sold.length && s.mode === "auction" ? `<div class="card"><h3>💰 Most expensive buys</h3>
       <ul class="squadlist">${sold.slice(0, 5).map(p => `
         <li><span><b>${esc(p.name)}</b> <span class="muted small">→ ${esc(room.teams[p.soldTo] ? room.teams[p.soldTo].name : "")}</span></span>
         <span class="price">${fmt(p.soldPrice, s.currency)}</span></li>`).join("")}</ul></div>` : ""}
@@ -3116,8 +3135,10 @@ function renderResults() {
         </div>
         <div class="statgrid">
           <div class="stat"><div class="v">${squadCount(t)}</div><div class="k">Players</div></div>
-          <div class="stat"><div class="v">${fmt(spent, s.currency)}</div><div class="k">Spent</div></div>
-          <div class="stat"><div class="v">${fmt(t.purseLeft, s.currency)}</div><div class="k">Purse left</div></div>
+          ${s.mode === "auction"
+            ? `<div class="stat"><div class="v">${fmt(spent, s.currency)}</div><div class="k">Spent</div></div>
+               <div class="stat"><div class="v">${fmt(t.purseLeft, s.currency)}</div><div class="k">Purse left</div></div>`
+            : `<div class="stat"><div class="v">${t.overseas}/${s.overseasMax}</div><div class="k">Overseas</div></div>`}
         </div>
         ${squadHtml(t)}
       </div>`;
@@ -3151,7 +3172,8 @@ function summaryText() {
   teamList().forEach(t => {
     const spent = Math.round((s.purse - t.purseLeft) * 100) / 100;
     out += "\n*" + t.name + "* (" + (t.isAI ? "AI" : (t.ownerName || "-")) + ") — Squad " +
-      squadCount(t) + ", Spent " + fmt(spent, s.currency) + ", Left " + fmt(t.purseLeft, s.currency) + "\n";
+      squadCount(t) + (s.mode === "auction"
+        ? ", Spent " + fmt(spent, s.currency) + ", Left " + fmt(t.purseLeft, s.currency) : "") + "\n";
     Object.keys(t.squad || {})
       .map(id => ({ p: room.players[id], price: t.squad[id] }))
       .filter(x => x.p).sort((a, b) => b.price - a.price)
