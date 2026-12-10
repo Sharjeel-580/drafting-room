@@ -1727,6 +1727,34 @@ function squadHtml(team) {
     .map(x => `<li><span>${esc(x.p.name)} <span class="muted small">· ${esc(x.p.role)}${x.p.local ? "" : " · Intl"}</span></span>
       <span class="price">${fmt(x.price, room.settings.currency)}</span></li>`).join("")}</ul>`;
 }
+let lastAlertKey = null;
+function upNextHtml() {
+  const a = room.auction;
+  if (!a.seq || room.status !== "live") return "";
+  const base = a.awaitingNext ? (a.pickIndex || 0) : (a.pickIndex || 0) + 1;
+  const next = [a.seq[base], a.seq[base + 1]].filter(Boolean);
+  if (!next.length) return "";
+  const myPos = myTeamId ? next.findIndex(e => e.teamId === myTeamId) : -1;
+  if (myPos >= 0) {
+    const key = base + ":" + myPos + ":" + myTeamId;
+    if (lastAlertKey !== key) { lastAlertKey = key; sndTick(); }
+  }
+  return `${myPos >= 0 ? `<div class="turnbanner animate"
+      style="background:linear-gradient(145deg, #c8102e, #7a0a1e)">
+      <div class="tname-big">🔔 ${myPos === 0 ? "Tayyar ho jao — agli bari tumhari hai!" :
+        "Tumhari bari 2 picks ke baad hai!"}</div>
+      <div class="tsub">${esc(next[myPos].label || next[myPos].category)} round mein pick karni hogi</div>
+    </div>` : ""}
+  <div class="card" style="padding:12px 16px">
+    <b>⏭️ Agli bari:</b>
+    ${next.map((e, i) => {
+      const t = room.teams[e.teamId];
+      if (!t) return "";
+      return `<span class="pill" style="background:${t.color};color:#fff;margin-left:6px">
+        ${i + 1}. ${esc(t.name)} · ${esc(e.label || e.category)}</span>`;
+    }).join("")}
+  </div>`;
+}
 function flashHtml() {
   if (!flashData) return "";
   const colors = ["#ffd23f", "#ff5e7a", "#4fc3f7", "#7CFC9A", "#ff9f43", "#e879f9"];
@@ -1838,6 +1866,7 @@ function renderPickDraft() {
         <div class="tname-big">${esc(turnTeam.name)}</div>
         <div class="tsub">${esc(curCat)} round · ${esc(turnTeam.ownerName || (turnTeam.isAI ? "AI Owner" : ""))}</div>
       </div>` : ""}
+    ${upNextHtml()}
     <div class="card">
       <div class="meta">${catPill(curCat)} Round · Pick ${(a.pickIndex || 0) + 1}/${totalPicks()}
         ${room.status === "paused" ? " · ⏸️ Paused" : ""}</div>
