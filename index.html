@@ -230,8 +230,8 @@
   <div id="app"></div>
 </div>
 <div class="toast" id="toast"></div>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<link rel="preconnect" href="https://www.gstatic.com">
+<link rel="preconnect" href="https://drafting-room-1cf8b-default-rtdb.firebaseio.com">
 <script>
 "use strict";
 /* ============================================================
@@ -806,7 +806,7 @@ function startLoops() {
 function stopLoops() { clearInterval(tickInt); clearInterval(aiInt); tickInt = aiInt = null; }
 
 /* ---------------- Screens: landing & solo pick ---------------- */
-function firebaseReady() { return !!FIREBASE_CONFIG && typeof firebase !== "undefined"; }
+function firebaseReady() { return !!FIREBASE_CONFIG; }
 /* Main admin panel sirf ?admin wale link par khulta hai.
    Owners wale link par sirf join hai — na solo, na room create. */
 const IS_ADMIN_PAGE = new URLSearchParams(location.search).has("admin")
@@ -934,14 +934,32 @@ function startSolo(teamIdx) {
 
 /* ---------------- Firebase rooms ---------------- */
 let spectator = false, lastLogT = 0, auctionSig = "";
-function initFirebase() {
-  if (!firebaseReady()) return false;
-  if (!db) {
-    firebase.initializeApp(FIREBASE_CONFIG);
-    db = firebase.database();
-    db.ref(".info/serverTimeOffset").on("value", s => { serverOffset = s.val() || 0; });
+let firebaseLoading = null;
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = resolve; s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+function ensureFirebase() {
+  if (db) return Promise.resolve(true);
+  if (!FIREBASE_CONFIG) return Promise.resolve(false);
+  if (!firebaseLoading) {
+    firebaseLoading = loadScript(
+      "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js")
+      .then(() => loadScript(
+        "https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"))
+      .then(() => {
+        firebase.initializeApp(FIREBASE_CONFIG);
+        db = firebase.database();
+        db.ref(".info/serverTimeOffset").on("value",
+          s => { serverOffset = s.val() || 0; });
+        return true;
+      })
+      .catch(() => { firebaseLoading = null; return false; });
   }
-  return true;
+  return firebaseLoading;
 }
 function toArray(v) {
   if (Array.isArray(v)) return v;
@@ -1008,8 +1026,9 @@ function detachRoom() {
   roomRef = null; roomCode = null; spectator = false; lastLogT = 0; auctionSig = "";
   stopLoops();
 }
-function createRoom() {
-  if (!initFirebase()) return toast("Firebase setup pending hai");
+async function createRoom() {
+  toast("Connect ho raha hai…");
+  if (!await ensureFirebase()) return toast("Net slow hai — dobara try karo");
   const code = String(Math.floor(1000 + Math.random() * 9000));
   const ref = db.ref("rooms/" + code);
   ref.once("value").then(snap => {
@@ -1023,11 +1042,12 @@ function createRoom() {
     });
   }).catch(e => toast("Room create nahi hua: " + e.message));
 }
-function joinRoom(code, watch) {
+async function joinRoom(code, watch) {
   code = (code || "").trim();
   if (!code) return toast("Room code likho");
-  if (!firebaseReady()) return toast("Multiplayer setup pending hai — solo khelo ya guide dekho");
-  if (!initFirebase()) return;
+  if (!firebaseReady()) return toast("Multiplayer setup pending hai");
+  toast("Connect ho raha hai…");
+  if (!await ensureFirebase()) return toast("Net slow hai — dobara try karo");
   db.ref("rooms/" + code).once("value").then(snap => {
     if (!snap.exists()) return toast("Room nahi mila — code check karo");
     spectator = !!watch;
