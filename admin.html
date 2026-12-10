@@ -397,6 +397,7 @@ let isHost = false;
 let soloMode = "pick";   // solo: pick (drafting) | auction
 let pendingKeyTeamId = null; // lobby: team whose key is being entered
 let pendingAutoJoin = null;  // share link se aya owner: {teamId, key}
+let editingPlayerId = null;  // host: player edit ho raha hai
 function teamJoinLink(t) {
   const base = location.origin + location.pathname.replace(/admin\.html$/, "");
   return base + "?room=" + roomCode + "&team=" + t.id + "&key=" + (t.key || "");
@@ -1258,8 +1259,12 @@ function hostSetupHtml() {
   <details class="card">
     <summary>🛡️ Team names (host)</summary>
     ${teamList().map(t => `
-      <label class="fld">${esc(t.city || t.name)}</label>
-      <input type="text" data-teamname="${t.id}" value="${esc(t.name)}" maxlength="32">`).join("")}
+      <div class="grid2">
+        <div><label class="fld">Team ka naam</label>
+          <input type="text" data-teamname="${t.id}" value="${esc(t.name)}" maxlength="32"></div>
+        <div><label class="fld">City</label>
+          <input type="text" data-teamcity="${t.id}" value="${esc(t.city || "")}" maxlength="32" placeholder="City"></div>
+      </div>`).join("")}
     <button class="btn btn-dark mt" id="saveTeams">Team names save karo</button>
     <div class="btnrow">
       <button class="btn btn-dark" id="csvImportTeamsBtn">📥 CSV file se import</button>
@@ -1289,19 +1294,21 @@ function hostSetupHtml() {
     <div class="grid2">
       <input type="text" id="npName" placeholder="Naam">
       <input type="number" id="npBase" placeholder="Base price" step="0.1" min="0">
-      <select id="npCat"><option>Platinum</option><option>Diamond</option>
-        <option selected>Gold</option><option>Silver</option><option>Custom</option></select>
+      <input type="text" id="npCat" list="catList" value="Gold"
+        placeholder="Category (maslan Silver 1)">
       <select id="npRole"><option>Bat</option><option>Bowl</option>
         <option>AR</option><option>WK</option></select>
     </div>
     <label class="chk"><input type="checkbox" id="npLocal" checked> Local player (overseas nahi)</label>
-    <button class="btn btn-dark" id="addPlayer">Player add karo</button>
+    <button class="btn btn-dark" id="addPlayer">${editingPlayerId ? "✏️ Player save karo" : "Player add karo"}</button>
+    ${editingPlayerId ? `<button class="btn btn-white" id="cancelEditPlayer">Edit cancel karo</button>` : ""}
     <label class="fld">Current pool</label>
     <div class="plist">
       ${playerList().map(p => `
         <div class="prow"><div class="grow"><b>${esc(p.name)}</b>
           <span class="muted small">· ${esc(p.category)} · ${esc(p.role)} · ${p.local ? "Local" : "Intl"} · Base ${fmt(p.base, s.currency)}</span></div>
-          <button class="delbtn" data-del="${p.id}" title="Remove">✕</button></div>`).join("")}
+          <button class="minibtn" data-editplayer="${p.id}" title="Edit karo">✏️</button>
+          <button class="delbtn" data-del="${p.id}" title="Delete karo">✕</button></div>`).join("")}
     </div>
   </details>`;
 }
@@ -1368,6 +1375,10 @@ function bindHostSetup() {
       const t = room.teams[inp.dataset.teamname];
       if (t && inp.value.trim()) t.name = inp.value.trim();
     });
+    app.querySelectorAll("[data-teamcity]").forEach(inp => {
+      const t = room.teams[inp.dataset.teamcity];
+      if (t) t.city = inp.value.trim();
+    });
     push(); toast("Team names save ho gaye");
   };
   $("#importBtn").onclick = () => {
@@ -1416,12 +1427,35 @@ function bindHostSetup() {
   $("#addPlayer").onclick = () => {
     const name = $("#npName").value.trim();
     if (!name) return toast("Player ka naam likho");
+    const fields = { name, category: $("#npCat").value.trim() || "Custom",
+      role: $("#npRole").value, local: $("#npLocal").checked,
+      base: parseFloat($("#npBase").value) || 0.5 };
+    if (editingPlayerId && room.players[editingPlayerId]) {
+      Object.assign(room.players[editingPlayerId], fields);
+      editingPlayerId = null;
+      push(); toast("✏️ " + name + " update ho gaya");
+      return;
+    }
     const id = "p" + uid();
-    room.players[id] = { id, name, category: $("#npCat").value, role: $("#npRole").value,
-      local: $("#npLocal").checked, base: parseFloat($("#npBase").value) || 0.5,
+    room.players[id] = { id, ...fields,
       status: "pending", soldTo: null, soldPrice: null, order: playerList().length };
     push(); toast(name + " add ho gaya");
   };
+  const cep = $("#cancelEditPlayer");
+  if (cep) cep.onclick = () => { editingPlayerId = null; renderLobby(); };
+  app.querySelectorAll("[data-editplayer]").forEach(b => b.onclick = () => {
+    const pl = room.players[b.dataset.editplayer];
+    if (!pl) return;
+    editingPlayerId = pl.id;
+    renderLobby();
+    $("#npName").value = pl.name;
+    $("#npBase").value = pl.base;
+    $("#npCat").value = pl.category;
+    $("#npRole").value = pl.role;
+    $("#npLocal").checked = !!pl.local;
+    $("#npName").focus();
+    toast("✏️ " + pl.name + " edit ho raha hai — badal kar Save karo");
+  });
   app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
     delete room.players[b.dataset.del]; push();
   });
@@ -1819,6 +1853,7 @@ function adminPanelHtml(context) {
       <button id="admEndRound">⏭️ Round khatam karo</button>` : ""}
     </div>`}
     ${room.settings.mode === "pick" ? pickTurnsHtml() : pickOrderHtml()}
+    ${mode === "room" && context === "lobby" ? `<button class="btn btn-red mt" id="admDeleteRoom">🗑️ Room delete karo</button>` : ""}
     <button class="btn btn-red mt" id="admReset">♻️ Drafting reset karo (sab saaf)</button>
   </div>`;
 }
@@ -1969,6 +2004,15 @@ function bindAdminPanel() {
   });
   app.querySelectorAll("[data-next]").forEach(b => b.onclick = () => adminBringNext(b.dataset.next));
   const rs = $("#admReset"); if (rs) rs.onclick = adminReset;
+  const dr = $("#admDeleteRoom");
+  if (dr) dr.onclick = () => {
+    if (!confirm("Room delete kar dun? Sab teams, players aur drafting khatam ho jayegi.")) return;
+    const ref = roomRef;
+    detachRoom();
+    if (ref) ref.remove();
+    renderLanding();
+    toast("🗑️ Room delete ho gaya");
+  };
 }
 function adminRegenKey(teamId) {
   const t = room.teams[teamId]; if (!t) return;
