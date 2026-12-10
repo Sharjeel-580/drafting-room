@@ -1068,7 +1068,7 @@ async function sha256Hex(text) {
 }
 const ADMIN_ID = "dazy";
 function isAdminLoggedIn() {
-  return localStorage.getItem("dr_admin_ok") === ADMIN_PASS_HASH;
+  return sessionStorage.getItem("dr_admin_ok") === ADMIN_PASS_HASH;
 }
 async function adminLogin(id, pass) {
   if (String(id || "").trim().toLowerCase() !== ADMIN_ID) {
@@ -1077,7 +1077,7 @@ async function adminLogin(id, pass) {
   if (await sha256Hex(String(pass || "").trim()) !== ADMIN_PASS_HASH) {
     toast("❌ Password ghalat hai"); return false;
   }
-  localStorage.setItem("dr_admin_ok", ADMIN_PASS_HASH);
+  sessionStorage.setItem("dr_admin_ok", ADMIN_PASS_HASH);
   toast("👑 Welcome, Dazy!");
   return true;
 }
@@ -1185,7 +1185,7 @@ function renderLanding() {
   });
   const logoutBtn = $("#adminLogoutBtn");
   if (logoutBtn) logoutBtn.onclick = () => {
-    localStorage.removeItem("dr_admin_ok");
+    sessionStorage.removeItem("dr_admin_ok"); localStorage.removeItem("dr_admin_ok");
     toast("Admin logout ho gaya");
     renderLanding();
   };
