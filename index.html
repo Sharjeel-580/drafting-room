@@ -1043,6 +1043,12 @@ function hostSetupHtml() {
       <label class="fld">${esc(t.city || t.name)}</label>
       <input type="text" data-teamname="${t.id}" value="${esc(t.name)}" maxlength="32">`).join("")}
     <button class="btn btn-dark mt" id="saveTeams">Team names save karo</button>
+    <div class="btnrow">
+      <button class="btn btn-dark" id="csvImportTeamsBtn">📥 CSV file se import</button>
+      <button class="btn btn-white" id="csvExportTeamsBtn">📤 Teams CSV export</button>
+    </div>
+    <input type="file" id="csvTeamsFile" accept=".csv,text/csv" style="display:none">
+    <p class="sub small">CSV format: <b>Team,City</b> — har line ek team, order ke hisab se naam lag jayenge.</p>
   </details>
   <details class="card">
     <summary>👥 Players (${playerList().length}) — add / import (host)</summary>
@@ -1054,6 +1060,12 @@ function hostSetupHtml() {
       <button class="btn btn-green" id="importBtn">Import players</button>
       <button class="btn btn-white" id="resetPlayers">PSL default pool lagao (70)</button>
     </div>
+    <div class="btnrow">
+      <button class="btn btn-dark" id="csvImportPlayersBtn">📥 CSV file se import</button>
+      <button class="btn btn-white" id="csvExportPlayersBtn">📤 Players CSV export</button>
+    </div>
+    <input type="file" id="csvPlayersFile" accept=".csv,text/csv" style="display:none">
+    <p class="sub small">CSV format: <b>Name,Category,Role,Local,Base</b> — pehli line header ho to khud skip ho jayegi.</p>
     <button class="btn btn-red" id="clearPlayers">Saare players hatao</button>
     <label class="fld">Ek player add karo</label>
     <div class="grid2">
@@ -1100,17 +1112,31 @@ function bindHostSetup() {
   $("#importBtn").onclick = () => {
     const lines = $("#importBox").value.split("\n").map(x => x.trim()).filter(Boolean);
     if (!lines.length) return toast("Pehle players ki list paste karo");
-    let order = playerList().length;
-    lines.forEach(line => {
-      const parts = line.split(",").map(x => x.trim());
-      const id = "p" + uid();
-      room.players[id] = { id, name: parts[0], category: parts[1] || "Custom",
-        role: parts[2] || "Bat", local: !/intl|overseas|foreign/i.test(line),
-        base: parseFloat(parts[3]) || 0.5, status: "pending",
-        soldTo: null, soldPrice: null, order: order++ };
-    });
-    push(); toast(lines.length + " players add ho gaye");
+    const added = playersFromRows(lines.map(l => l.split(",")));
+    added.forEach(pl => { room.players[pl.id] = pl; });
+    push(); toast(added.length + " players add ho gaye");
   };
+  $("#csvImportPlayersBtn").onclick = () => $("#csvPlayersFile").click();
+  $("#csvPlayersFile").onchange = e => readCsvFile(e.target, text => {
+    const added = playersFromRows(parseCsvRows(text));
+    if (!added.length) return toast("CSV mein players nahi mile");
+    added.forEach(pl => { room.players[pl.id] = pl; });
+    push(); toast("📥 CSV se " + added.length + " players add ho gaye");
+  });
+  $("#csvExportPlayersBtn").onclick = exportPlayersCsv;
+  $("#csvImportTeamsBtn").onclick = () => $("#csvTeamsFile").click();
+  $("#csvTeamsFile").onchange = e => readCsvFile(e.target, text => {
+    const rows = parseCsvRows(text)
+      .filter(r => r[0] && !/^(team|name|team name)$/i.test(String(r[0]).trim()));
+    if (!rows.length) return toast("CSV mein teams nahi milin");
+    const teams = teamList();
+    rows.slice(0, teams.length).forEach((r, i) => {
+      teams[i].name = String(r[0]).trim();
+      if (r[1] && String(r[1]).trim()) teams[i].city = String(r[1]).trim();
+    });
+    push(); toast("📥 CSV se " + Math.min(rows.length, teams.length) + " team names lag gaye");
+  });
+  $("#csvExportTeamsBtn").onclick = exportTeamsCsv;
   $("#resetPlayers").onclick = () => {
     room.players = freshRoom(room.settings, DEFAULT_TEAMS, DEFAULT_PLAYERS).players;
     push(); toast("Default player pool lag gaya");
@@ -1128,6 +1154,85 @@ function bindHostSetup() {
   app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
     delete room.players[b.dataset.del]; push();
   });
+}
+/* ---------------- CSV import / export ---------------- */
+function csvCell(v) {
+  v = String(v == null ? "" : v);
+  return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function downloadCsv(filename, rows) {
+  const text = rows.map(r => r.map(csvCell).join(",")).join("\n");
+  const blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("📤 CSV download ho gayi: " + filename);
+}
+function parseCsvRows(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ""));
+}
+function readCsvFile(input, cb) {
+  const f = input.files && input.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => cb(String(r.result || ""));
+  r.readAsText(f); input.value = "";
+}
+function playersFromRows(rows) {
+  let order = playerList().length; const out = [];
+  rows.forEach(parts => {
+    parts = parts.map(x => String(x).trim());
+    if (!parts[0] || /^(name|player|player name)$/i.test(parts[0])) return;
+    let local = !/\b(intl|international|overseas|foreign)\b/i.test(parts.join(" "));
+    parts.forEach(v => {
+      if (/^(local|yes|true)$/i.test(v)) local = true;
+      if (/^(intl|international|overseas|foreign|no|false)$/i.test(v)) local = false;
+    });
+    const basePart = parts.slice(1).find(v => /^\d+(\.\d+)?$/.test(v));
+    out.push({ id: "p" + uid(), name: parts[0], category: parts[1] || "Custom",
+      role: parts[2] || "Bat", local, base: parseFloat(basePart) || 0.5,
+      status: "pending", soldTo: null, soldPrice: null, order: order++ });
+  });
+  return out;
+}
+function exportPlayersCsv() {
+  downloadCsv("players.csv", [["Name", "Category", "Role", "Local", "Base"],
+    ...playerList().map(pl => [pl.name, pl.category, pl.role, pl.local ? "Local" : "Intl", pl.base])]);
+}
+function exportTeamsCsv() {
+  downloadCsv("teams.csv", [["Team", "City", "Key", "Owner", "PurseLeft", "Players", "Overseas"],
+    ...teamList().map(t => [t.name, t.city || "", t.key || "",
+      t.isAI ? "AI Owner" : (t.ownerName || ""), t.purseLeft, squadCount(t), t.overseas])]);
+}
+function exportSquadsCsv() {
+  const rows = [["Team", "Player", "Category", "Role", "Local", "Price"]];
+  teamList().forEach(t => {
+    Object.keys(t.squad || {}).forEach(id => {
+      const pl = room.players[id]; if (!pl) return;
+      rows.push([t.name, pl.name, pl.category, pl.role, pl.local ? "Local" : "Intl", t.squad[id]]);
+    });
+  });
+  playerList().filter(pl => pl.status === "unsold").forEach(pl =>
+    rows.push(["Unsold", pl.name, pl.category, pl.role, pl.local ? "Local" : "Intl", ""]));
+  downloadCsv("squads.csv", rows);
+}
+function exportLogCsv() {
+  downloadCsv("drafting-log.csv", [["Time", "Event"],
+    ...room.log.slice().reverse().map(l =>
+      [new Date(l.t).toLocaleString(), l.text])]);
 }
 function copyText(text, msg) {
   if (navigator.clipboard && navigator.clipboard.writeText)
@@ -1243,11 +1348,12 @@ function renderPickDraft() {
       <p class="sub small mt">Remaining: ${Object.entries(remainByCat)
         .map(([k, v]) => esc(k) + " " + v).join(" · ") || "none"}</p>
     </div>
-    <div class="card"><h3>Pick log</h3>
+    <div class="card"><h3>Pick log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
       </div>
     </div>`;
+  const elb2 = $("#exportLogBtn"); if (elb2) elb2.onclick = exportLogCsv;
   app.querySelectorAll("[data-pickplayer]").forEach(b =>
     b.onclick = () => requestPick(b.dataset.pickplayer));
   const search = $("#pickSearch");
@@ -1350,11 +1456,12 @@ function renderAuction() {
       <p class="sub small mt">Remaining: ${Object.entries(remainByCat)
         .map(([k, v]) => esc(k) + " " + v).join(" · ") || "none"}</p>
     </div>
-    <div class="card"><h3>Sale log</h3>
+    <div class="card"><h3>Sale log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
       </div>
     </div>`;
+  const elb = $("#exportLogBtn"); if (elb) elb.onclick = exportLogCsv;
   const bb = $("#bidBtn"); if (bb) bb.onclick = () => placeBid(myTeamId);
   const pb = $("#passBtn"); if (pb) pb.onclick = () => placePass(myTeamId);
   if (isHost) {
@@ -1403,7 +1510,9 @@ function adminPanelHtml(context) {
     </div>` : ""}
     <h3 class="mt">Teams handle karo</h3>
     ${mode === "room" ? `<p class="sub small">🔑 Har team ki apni key hai — owner ko us ki team ki key bhejo, wohi key daal kar wo apni team join karega.</p>
-    <div class="hostbar"><button id="admCopyAllKeys">📋 Sab teams ki keys copy karo (WhatsApp ke liye)</button></div>` : ""}
+    <div class="hostbar"><button id="admCopyAllKeys">📋 Sab teams ki keys copy karo (WhatsApp ke liye)</button>
+      <button id="admExportTeams">📤 Teams CSV export</button></div>`
+      : `<div class="hostbar"><button id="admExportTeams">📤 Teams CSV export</button></div>`}
     ${teams.map(t => `<div class="admteam">
       <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
       <div class="grow"><div class="tname">${esc(t.name)} ${t.id === myTeamId ? "✅" : ""}</div>
@@ -1513,6 +1622,7 @@ function bindAdminPanel() {
     auctionSig = ""; render();
     toast("Admin key ban gayi: " + room.adminKey);
   };
+  const aet = $("#admExportTeams"); if (aet) aet.onclick = exportTeamsCsv;
   const cak = $("#admCopyAllKeys");
   if (cak) cak.onclick = () => copyText(
     "🏏 Drafting Room " + roomCode + " — team keys\n" +
@@ -1668,10 +1778,12 @@ function renderResults() {
       <p class="sub">${unsold.map(p => esc(p.name)).join(", ")}</p></div>` : ""}
     <div class="card">
       <button class="btn btn-green" id="copySummary">📋 Summary copy karo (WhatsApp ke liye)</button>
+      <button class="btn btn-dark" id="exportSquadsBtn">📤 Squads CSV export</button>
       <button class="btn btn-white" id="printBtn">🖨️ Print / PDF</button>
       <button class="btn btn-dark" id="homeBtn">🏠 Home</button>
     </div>`;
   $("#copySummary").onclick = () => copyText(summaryText(), "Summary copy ho gayi");
+  $("#exportSquadsBtn").onclick = exportSquadsCsv;
   $("#printBtn").onclick = () => window.print();
   $("#homeBtn").onclick = () => { detachRoom(); renderLanding(); };
 }
