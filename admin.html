@@ -315,7 +315,7 @@ const DEFAULT_PLAYERS = [
   ["Ahmed Hussain","Emerging","Bat",1,0.2],["Obaid Shahid","Emerging","AR",1,0.2]
 ];
 const DEFAULT_SETTINGS = {
-  purse: 50, squadMax: 16, squadMin: 11, overseasMax: 8,
+  tournamentName: "", purse: 50, squadMax: 16, squadMin: 11, overseasMax: 8,
   timerSec: 15, currency: "Cr", aiFill: true, unsoldRound: true, mode: "pick",
   draftRounds: [ { category: "Platinum", picks: 1 }, { category: "Diamond", picks: 2 },
     { category: "Gold", picks: 3 }, { category: "Silver", picks: 4 },
@@ -844,6 +844,17 @@ function renderLanding() {
       <b>Multiplayer setup pending.</b> Solo mode is ready to play right now.
       To enable rooms (owners joining online), paste your free Firebase config
       into this file once — full steps are in the setup guide.</div>`}
+    ${IS_ADMIN_PAGE && localStorage.getItem("dr_last_room") ? (() => {
+      try {
+        const last = JSON.parse(localStorage.getItem("dr_last_room"));
+        return `<div class="card">
+          <h3 style="margin-top:0">▶️ Pichli drafting continue karo</h3>
+          <p class="sub">${last.name ? "🏆 <b>" + esc(last.name) + "</b> · " : ""}Room <b>${esc(last.code)}</b>
+          — teams, players, rounds sab wahi save hain, new se start nahi karna parega.</p>
+          <button class="btn btn-green" id="continueBtn">▶️ Wahi se shuru karo (Room ${esc(last.code)})</button>
+        </div>`;
+      } catch (e) { return ""; }
+    })() : ""}
     <div class="card">
       ${IS_ADMIN_PAGE ? `
       <button class="btn btn-green" id="createBtn">👑 Create Room (admin)</button>
@@ -863,6 +874,13 @@ function renderLanding() {
         ? "Room banao → teams add karo → players CSV se dalo → rounds set karo → har owner ko join link, room code aur us ki team key bhejo → Start Drafting. Admin key apne paas rakho."
         : "Room code dalo → Join as Owner dabao → apna naam likho → apni team choose karke team key dalo. Jab tumhari bari aayegi, us round ki category se player pick karna hoga."}</p>
     </div>`;
+  const contBtn = $("#continueBtn");
+  if (contBtn) contBtn.onclick = () => {
+    try {
+      const last = JSON.parse(localStorage.getItem("dr_last_room"));
+      if (last && last.code) joinRoom(last.code, false);
+    } catch (e) { toast("Pichla room nahi mila"); }
+  };
   const soloBtn = $("#soloBtn"); if (soloBtn) soloBtn.onclick = renderSoloPick;
   const createBtn = $("#createBtn");
   if (createBtn) createBtn.onclick = async () => {
@@ -952,6 +970,8 @@ function attachRoom(code) {
     if (!val) { toast("Room nahi mila — code check karo"); detachRoom(); renderLanding(); return; }
     room = normalizeRoom(val);
     isHost = room.hostId === clientId;
+    if (isHost) localStorage.setItem("dr_last_room", JSON.stringify({
+      code, name: room.settings.tournamentName || "", t: Date.now() }));
     const mySeat = teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat ? mySeat.id : null;
     if (mySeat) spectator = false;
@@ -994,7 +1014,9 @@ function createRoom() {
   const ref = db.ref("rooms/" + code);
   ref.once("value").then(snap => {
     if (snap.exists()) return createRoom(); // code taken, retry
-    room = freshRoom({ ...DEFAULT_SETTINGS }, EMPTY_TEAMS, []);
+    room = freshRoom({ ...DEFAULT_SETTINGS,
+      tournamentName: localStorage.getItem("dr_tournament_name") || "" },
+      EMPTY_TEAMS, []);
     return ref.set(room).then(() => {
       toast("Room ban gaya! Code: " + code);
       attachRoom(code);
@@ -1079,6 +1101,7 @@ function renderLobby() {
     ? location.origin + location.pathname + "?room=" + roomCode : "";
   app.innerHTML = `
     <div class="roomcode">
+      ${s.tournamentName ? `<div style="font-size:22px;font-weight:900">🏆 ${esc(s.tournamentName)}</div>` : ""}
       <div class="code">${esc(roomCode)}</div>
       <div class="hint">Ye code team owners ko bhejo — sab online join karke apni team pick karenge.
       ${spectator ? "Tum spectator ho, drafting live dekh sakoge." : ""}<br>
@@ -1182,6 +1205,9 @@ function hostSetupHtml() {
   return `
   <details class="card" id="settingsCard">
     <summary>⚙️ Drafting settings (host)</summary>
+    <label class="fld">🏆 Tournament ka naam</label>
+    <input type="text" id="setTournament" value="${esc(s.tournamentName || "")}"
+      placeholder="Maslan Super Sixty League Season 2" maxlength="60">
     <div class="grid2">
       <div><label class="fld">Purse per team</label>
         <input type="number" id="setPurse" value="${s.purse}" min="1"></div>
@@ -1324,6 +1350,8 @@ function bindHostSetup() {
     s.timerSec = Math.max(5, parseInt($("#setTimer").value) || 15);
     s.aiFill = $("#setAi").checked; s.unsoldRound = $("#setUnsold").checked;
     s.mode = $("#setMode").value === "pick" ? "pick" : "auction";
+    s.tournamentName = $("#setTournament").value.trim();
+    localStorage.setItem("dr_tournament_name", s.tournamentName);
     teamList().forEach(t => { t.purseLeft = s.purse; });
     push(); toast("Settings save ho gayin");
   };
@@ -1638,7 +1666,7 @@ function renderPickDraft() {
   availAll.forEach(pl => { remainByCat[pl.category] = (remainByCat[pl.category] || 0) + 1; });
   app.innerHTML = `
     ${mode === "room" ? `<div class="card" style="padding:12px 18px">
-      <b>Room ${esc(roomCode)}</b> <span class="muted small">· 🎯 Pick Draft
+      ${s.tournamentName ? `<b>🏆 ${esc(s.tournamentName)}</b> · ` : ""}<b>Room ${esc(roomCode)}</b> <span class="muted small">· 🎯 Drafting
       ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span></div>` : ""}
     ${flashing ? `<div class="soldflash"><div class="big">${esc(flashData.big)}</div>
       <div class="to">${esc(flashData.to)}</div></div>` : ""}
@@ -1761,7 +1789,7 @@ function renderAuction() {
 
   app.innerHTML = `
     ${mode === "room" ? `<div class="card" style="padding:12px 18px">
-      <b>Room ${esc(roomCode)}</b> <span class="muted small">· ${teamList().filter(t => t.ownerId).length} owners online
+      ${s.tournamentName ? `<b>🏆 ${esc(s.tournamentName)}</b> · ` : ""}<b>Room ${esc(roomCode)}</b> <span class="muted small">· ${teamList().filter(t => t.ownerId).length} owners online
       ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span></div>` : ""}
     ${flashing ? `<div class="soldflash"><div class="big">${esc(flashData.big)}</div>
       <div class="to">${esc(flashData.to)}</div></div>` : ""}
@@ -2195,7 +2223,7 @@ function renderResults() {
   const unsold = playerList().filter(p => p.status === "unsold");
   app.innerHTML = `
     <div class="hero">
-      <div class="eyebrow">DRAFTING COMPLETE</div>
+      <div class="eyebrow">${s.tournamentName ? "🏆 " + esc(s.tournamentName) + " · " : ""}DRAFTING COMPLETE</div>
       <h1>🏆 Final squads ready!</h1>
       <p>${sold.length} players sold · ${unsold.length} unsold
       ${mode === "room" ? "· Room " + esc(roomCode) : ""}</p>
