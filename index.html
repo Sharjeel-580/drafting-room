@@ -1509,6 +1509,10 @@ function adminPanelHtml(context) {
       <button id="endBtn">🏁 End drafting</button>
     </div>` : ""}
     <h3 class="mt">Teams handle karo</h3>
+    ${mode === "room" && context === "lobby" ? `<div class="hostbar">
+      <button id="admAddTeam">➕ Team add karo (abhi ${teams.length} hain)</button>
+    </div>
+    <p class="sub small">Teams 2 se 16 tak ho sakti hain. Khali team ke samne 🗑️ se hata sakte ho. Pehle teams ki tadaad final kar lo, phir naam likho.</p>` : ""}
     ${mode === "room" ? `<p class="sub small">🔑 Har team ki apni key hai — owner ko us ki team ki key bhejo, wohi key daal kar wo apni team join karega.</p>
     <div class="hostbar"><button id="admCopyAllKeys">📋 Sab teams ki keys copy karo (WhatsApp ke liye)</button>
       <button id="admExportTeams">📤 Teams CSV export</button></div>`
@@ -1523,6 +1527,7 @@ function adminPanelHtml(context) {
       <button class="minibtn" data-regenkey="${t.id}" title="Nayi key banao">${t.key ? "♻️" : "Key banao"}</button>` : ""}
       ${mode === "room" && t.ownerId && t.id !== myTeamId ? `<button class="minibtn red" data-kick="${t.id}">Seat khali karo</button>` : ""}
       ${mode === "room" && !t.ownerId ? `<button class="minibtn" data-aitoggle="${t.id}">${t.isAI ? "AI hatao" : "🤖 AI lagao"}</button>` : ""}
+      ${mode === "room" && context === "lobby" && !t.ownerId && teams.length > 2 ? `<button class="minibtn red" data-removeteam="${t.id}" title="Team hatao">🗑️</button>` : ""}
     </div>`).join("")}
     <h3 class="mt">Rounds</h3>
     ${s.mode === "pick"
@@ -1623,6 +1628,9 @@ function bindAdminPanel() {
     toast("Admin key ban gayi: " + room.adminKey);
   };
   const aet = $("#admExportTeams"); if (aet) aet.onclick = exportTeamsCsv;
+  const atb = $("#admAddTeam"); if (atb) atb.onclick = adminAddTeam;
+  app.querySelectorAll("[data-removeteam]").forEach(b =>
+    b.onclick = () => adminRemoveTeam(b.dataset.removeteam));
   const cak = $("#admCopyAllKeys");
   if (cak) cak.onclick = () => copyText(
     "🏏 Drafting Room " + roomCode + " — team keys\n" +
@@ -1647,6 +1655,30 @@ function adminRegenKey(teamId) {
   addLog("🔑 Admin ne " + t.name + " ki nayi key bana di", "info");
   auctionSig = ""; commitAll(); render();
   toast(t.name + " ki nayi key: " + t.key);
+}
+const TEAM_COLORS = ["#1450a0", "#0a7a3d", "#c8102e", "#a67c00", "#5b2a86",
+  "#0e7c86", "#e07b24", "#37474f", "#ad1457", "#1565c0", "#2e7d32", "#6a1b9a",
+  "#00838f", "#ef6c00", "#4e342e", "#283593"];
+function adminAddTeam() {
+  const teams = teamList();
+  if (teams.length >= 16) return toast("Zyada se zyada 16 teams ho sakti hain");
+  let n = teams.length;
+  while (room.teams["t" + n]) n++;
+  const id = "t" + n;
+  room.teams[id] = { id, name: "Team " + (teams.length + 1), city: "",
+    color: TEAM_COLORS[teams.length % TEAM_COLORS.length],
+    ownerId: null, ownerName: "", isAI: false,
+    purseLeft: room.settings.purse, squad: {}, overseas: 0, key: genTeamKey() };
+  addLog("➕ Admin ne ek team add kar di (total " + (teams.length + 1) + ")", "info");
+  auctionSig = ""; commitAll(); render();
+}
+function adminRemoveTeam(teamId) {
+  const t = room.teams[teamId];
+  if (!t || t.ownerId || teamList().length <= 2) return;
+  if (!confirm(t.name + " hata dun?")) return;
+  delete room.teams[teamId];
+  addLog("🗑️ Admin ne " + t.name + " hata di", "info");
+  auctionSig = ""; commitAll(); render();
 }
 function adminKick(teamId) {
   const t = room.teams[teamId]; if (!t || !t.ownerId) return;
