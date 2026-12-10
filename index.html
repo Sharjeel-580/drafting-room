@@ -411,7 +411,7 @@ function freshRoom(settings, teams, players) {
     p[id] = { id, name: pl[0], category: pl[1], role: pl[2], local: !!pl[3],
       base: pl[4], status: "pending", soldTo: null, soldPrice: null, order: i };
   });
-  return { status: "lobby", hostId: clientId, settings, teams: t, players: p,
+  return { status: "lobby", hostId: clientId, adminKey: genTeamKey(), settings, teams: t, players: p,
     auction: { currentPlayerId: null, currentBid: 0, leadingTeamId: null,
       timerEndsAt: 0, round: 1, passedBy: {}, pickIndex: 0, turnTeamId: null },
     log: [], createdAt: Date.now() };
@@ -672,7 +672,7 @@ function commitAll() {
   roomRef.update({
     status: room.status, settings: room.settings, teams: room.teams,
     players: room.players, auction: room.auction, log: room.log,
-    lastSale: room.lastSale || null
+    lastSale: room.lastSale || null, adminKey: room.adminKey || null
   });
 }
 function commitAuction() {
@@ -970,6 +970,11 @@ function renderLobby() {
         Bina team pick kiye bhi start kar sakte ho (sirf host/watch).</p>`
       : `<p class="sub mt">⏳ Host ke start karne ka intezar hai…</p>`}
       <button class="btn btn-white" id="leaveBtn">Leave Room</button>
+      ${!isHost && room.adminKey ? `<details class="mt"><summary style="cursor:pointer;font-weight:800">👑 Admin ho? Admin key se login karo</summary>
+        <input type="text" id="adminKeyInput" placeholder="ADMIN KEY" maxlength="8"
+          style="text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:900" class="mt">
+        <button class="btn btn-dark mt" id="adminLoginBtn">Admin bano</button>
+      </details>` : ""}
     </div>
     ${isHost && !playerList().length ? `<div class="banner-warn" style="border-radius:14px;padding:14px;margin-bottom:14px">
       👥 <b>Room khali hai — sab tum add karo ge.</b> Neeche <b>Team names</b> se apni teams ke naam likho,
@@ -989,6 +994,14 @@ function renderLobby() {
   const xk = $("#cancelKey");
   if (xk) xk.onclick = () => { pendingKeyTeamId = null; renderLobby(); };
   $("#leaveBtn").onclick = leaveRoom;
+  const alb = $("#adminLoginBtn");
+  if (alb) alb.onclick = () => {
+    const entered = ($("#adminKeyInput").value || "").trim().toUpperCase();
+    if (entered && entered === String(room.adminKey || "").toUpperCase()) {
+      roomRef.child("hostId").set(clientId);
+      toast("👑 Tum admin ban gaye ho");
+    } else toast("❌ Admin key ghalat hai");
+  };
   const sb = $("#startBtn"); if (sb) sb.onclick = hostStart;
   const cl = $("#copyLink");
   if (cl) cl.onclick = () => copyText(shareLink, "Link copy ho gaya — owners ko bhej do");
@@ -1364,6 +1377,10 @@ function adminPanelHtml(context) {
   const spent = sold.reduce((n, pl) => n + (pl.soldPrice || 0), 0);
   const top = sold.slice().sort((x, y) => (y.soldPrice || 0) - (x.soldPrice || 0))[0];
   return `<div class="card admincard">
+    ${mode === "room" ? `<p class="sub small">👑 <b>Admin key: ${room.adminKey ? esc(room.adminKey) : "—"}</b>
+      ${room.adminKey ? `<button class="minibtn" id="admCopyAdminKey">Copy</button>` :
+        `<button class="minibtn" id="admGenAdminKey">Admin key banao</button>`}
+      <br>Ye key apne paas rakho — kisi bhi phone se ye key daal kar admin ban sakte ho.</p>` : ""}
     <h3>👑 Admin Panel <span class="statuspill">${esc(room.status)}${mode === "room" ? " · Room " + esc(roomCode) : " · Solo"}</span></h3>
     <div class="statgrid">
       <div class="stat"><div class="v">${owners}/${teams.length}</div><div class="k">Owners joined</div></div>
@@ -1487,6 +1504,15 @@ function bindAdminPanel() {
     if (t) copyText(t.name + " key: " + (t.key || ""), t.name + " ki key copy ho gayi");
   });
   app.querySelectorAll("[data-regenkey]").forEach(b => b.onclick = () => adminRegenKey(b.dataset.regenkey));
+  const cak2 = $("#admCopyAdminKey");
+  if (cak2) cak2.onclick = () => copyText("Admin key: " + room.adminKey, "Admin key copy ho gayi");
+  const gak = $("#admGenAdminKey");
+  if (gak) gak.onclick = () => {
+    room.adminKey = genTeamKey();
+    if (roomRef) roomRef.child("adminKey").set(room.adminKey);
+    auctionSig = ""; render();
+    toast("Admin key ban gayi: " + room.adminKey);
+  };
   const cak = $("#admCopyAllKeys");
   if (cak) cak.onclick = () => copyText(
     "🏏 Drafting Room " + roomCode + " — team keys\n" +
