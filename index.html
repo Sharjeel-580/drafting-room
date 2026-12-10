@@ -268,6 +268,10 @@ const DEFAULT_TEAMS = [
   { name: "Hyderabad Kingsmen",  city: "Hyderabad",  color: "#e07b24" },
   { name: "Rawalpindi Pindiz",   city: "Rawalpindi", color: "#37474f" }
 ];
+/* Naya room khali shuru hota hai — team names aur players admin khud dalta hai */
+const EMPTY_TEAMS = DEFAULT_TEAMS.map((t, i) => ({
+  name: "Team " + (i + 1), city: "", color: t.color
+}));
 /* [name, category, role, local(1)/intl(0), basePrice] */
 const DEFAULT_PLAYERS = [
   ["Babar Azam","Platinum","Bat",1,4.2],["Mohammad Rizwan","Platinum","WK",1,3.8],
@@ -859,7 +863,7 @@ function createRoom() {
   const ref = db.ref("rooms/" + code);
   ref.once("value").then(snap => {
     if (snap.exists()) return createRoom(); // code taken, retry
-    room = freshRoom({ ...DEFAULT_SETTINGS }, DEFAULT_TEAMS, DEFAULT_PLAYERS);
+    room = freshRoom({ ...DEFAULT_SETTINGS }, EMPTY_TEAMS, []);
     return ref.set(room).then(() => {
       toast("Room ban gaya! Code: " + code);
       attachRoom(code);
@@ -967,6 +971,10 @@ function renderLobby() {
       : `<p class="sub mt">⏳ Host ke start karne ka intezar hai…</p>`}
       <button class="btn btn-white" id="leaveBtn">Leave Room</button>
     </div>
+    ${isHost && !playerList().length ? `<div class="banner-warn" style="border-radius:14px;padding:14px;margin-bottom:14px">
+      👥 <b>Room khali hai — sab tum add karo ge.</b> Neeche <b>Team names</b> se apni teams ke naam likho,
+      aur <b>Players</b> section se apni list paste karke import karo (ya ek ek karke add karo).
+      Chaho to wahan se PSL default pool bhi laga sakte ho.</div>` : ""}
     ${isHost ? adminPanelHtml("lobby") : ""}
     ${isHost ? hostSetupHtml() : ""}`;
   app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => onPickClick(b.dataset.pick));
@@ -1031,7 +1039,7 @@ function hostSetupHtml() {
     <textarea id="importBox" rows="5" placeholder="Player ka naam har line mein…"></textarea>
     <div class="btnrow mt">
       <button class="btn btn-green" id="importBtn">Import players</button>
-      <button class="btn btn-white" id="resetPlayers">Default pool</button>
+      <button class="btn btn-white" id="resetPlayers">PSL default pool lagao (70)</button>
     </div>
     <button class="btn btn-red" id="clearPlayers">Saare players hatao</button>
     <label class="fld">Ek player add karo</label>
