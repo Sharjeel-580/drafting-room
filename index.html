@@ -1802,8 +1802,8 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
       <div class="grid2">
         <div><label class="fld">Team ka naam</label>
           <input type="text" data-teamname="${t.id}" value="${esc(t.name)}" maxlength="32"></div>
-        <div><label class="fld">City</label>
-          <input type="text" data-teamcity="${t.id}" value="${esc(t.city || "")}" maxlength="32" placeholder="City"></div>
+        <div><label class="fld">Owner ka naam</label>
+          <input type="text" data-teamowner="${t.id}" value="${esc(t.ownerName || "")}" maxlength="32" placeholder="Owner ka naam"></div>
       </div>`).join("")}
     <button class="btn btn-dark mt" id="saveTeams">Team names save karo</button>
     <div class="btnrow">
@@ -1921,9 +1921,9 @@ function bindHostSetup() {
       const t = room.teams[inp.dataset.teamname];
       if (t && inp.value.trim()) t.name = inp.value.trim();
     });
-    app.querySelectorAll("[data-teamcity]").forEach(inp => {
-      const t = room.teams[inp.dataset.teamcity];
-      if (t) t.city = inp.value.trim();
+    app.querySelectorAll("[data-teamowner]").forEach(inp => {
+      const t = room.teams[inp.dataset.teamowner];
+      if (t) t.ownerName = inp.value.trim();
     });
     push(); toast("Team names save ho gaye");
   };
