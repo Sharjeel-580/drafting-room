@@ -312,7 +312,9 @@ const DEFAULT_PLAYERS = [
 ];
 const DEFAULT_SETTINGS = {
   purse: 50, squadMax: 16, squadMin: 11, overseasMax: 8,
-  timerSec: 15, currency: "Cr", aiFill: true, unsoldRound: true, mode: "pick"
+  timerSec: 15, currency: "Cr", aiFill: true, unsoldRound: true, mode: "pick",
+  draftRounds: [ { category: "Platinum", picks: 1 }, { category: "Diamond", picks: 2 },
+    { category: "Gold", picks: 3 }, { category: "Silver", picks: 6 } ]
 };
 
 /* ---------------- Utilities ---------------- */
@@ -461,32 +463,77 @@ function startAuction() {
   room.auction.round = 1;
   if (room.settings.mode === "pick") {
     room.auction.pickIndex = 0;
-    addLog("🎯 Pick Draft started! Har team apni bari par player pick karegi.", "info");
+    room.auction.seq = buildPickSeq();
+    addLog("🎯 Drafting started! Rounds: " + draftPlan()
+      .map(r => r.category + " ×" + r.picks).join(" → ") +
+      ". Har team bari bari usi category se player uthayegi.", "info");
     advancePickTurn(); return;
   }
   addLog("🏏 Drafting started! " + playerList().length + " players in the pool.", "info");
   advanceToNext();
 }
-/* ---------------- Pick Draft (har team ki bari) ---------------- */
+/* ---------------- Pick Draft — PSL style category rounds ----------------
+   Admin rounds aur picks dalta hai (maslan Platinum x1, phir Gold x3).
+   Har round mein teams bari bari usi category se player uthati hain. */
+function draftPlan() {
+  const r = room.settings.draftRounds;
+  return (Array.isArray(r) && r.length) ? r : DEFAULT_SETTINGS.draftRounds;
+}
+function planSquadSize() {
+  return draftPlan().reduce((n, r) => n + Math.max(0, +r.picks || 0), 0);
+}
+function buildPickSeq() {
+  const teams = teamList(), seq = [];
+  let pass = 0;
+  draftPlan().forEach((r, ri) => {
+    for (let k = 0; k < Math.max(0, +r.picks || 0); k++) {
+      const order = pass % 2 ? teams.slice().reverse() : teams; // snake
+      order.forEach(t => seq.push({ teamId: t.id, category: r.category, round: ri + 1 }));
+      pass++;
+    }
+  });
+  return seq;
+}
+function currentPickEntry() {
+  const a = room.auction;
+  return (a.seq || [])[a.pickIndex || 0] || null;
+}
+function sameCat(a, b) {
+  return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+}
 function totalPicks() {
-  return Math.min(teamList().length * room.settings.squadMax, playerList().length);
+  const a = room.auction;
+  if (a.seq && a.seq.length) return a.seq.length;
+  return teamList().length * planSquadSize();
 }
 function advancePickTurn() {
-  const a = room.auction, teams = teamList();
-  while ((a.pickIndex || 0) < totalPicks()) {
-    const round = Math.floor(a.pickIndex / teams.length) + 1;
-    const order = round % 2 === 1 ? teams : teams.slice().reverse(); // snake order
-    const t = order[a.pickIndex % teams.length];
-    if (squadCount(t) < room.settings.squadMax) {
-      a.round = round; a.turnTeamId = t.id;
-      a.currentPlayerId = null; a.currentBid = 0; a.leadingTeamId = null; a.passedBy = {};
-      a.timerEndsAt = nowMs() + room.settings.timerSec * 1000;
-      auctionSig = ""; commitAll(); render(); return;
+  const a = room.auction;
+  if (!a.seq || !a.seq.length) a.seq = buildPickSeq();
+  while ((a.pickIndex || 0) < a.seq.length) {
+    const entry = a.seq[a.pickIndex];
+    const t = room.teams[entry.teamId];
+    const inCat = playerList().filter(pl =>
+      pl.status === "pending" && sameCat(pl.category, entry.category));
+    if (!t) { a.pickIndex++; continue; }
+    if (!inCat.length) {
+      addLog("⏭️ " + entry.category + " mein player baqi nahi — " + t.name + " ki pick skip", "info");
+      a.pickIndex++; continue;
     }
-    a.pickIndex++;
+    a.turnTeamId = t.id; // canPick ke liye pehle set karo
+    if (!inCat.some(pl => canPick(t.id, pl))) {
+      addLog("⏭️ " + t.name + " " + entry.category + " se pick nahi kar sakti " +
+        "(purse/overseas limit) — pick skip", "info");
+      a.turnTeamId = null; a.pickIndex++; continue;
+    }
+    a.round = entry.round; a.category = entry.category;
+    a.currentPlayerId = null; a.currentBid = 0; a.leadingTeamId = null; a.passedBy = {};
+    a.timerEndsAt = nowMs() + room.settings.timerSec * 1000;
+    auctionSig = ""; commitAll(); render(); return;
   }
   room.status = "done"; a.turnTeamId = null;
-  addLog("🏁 Pick Draft complete!", "info");
+  playerList().filter(pl => pl.status === "pending")
+    .forEach(pl => { pl.status = "unsold"; });
+  addLog("🏁 Drafting complete!", "info");
   commitAll(); showResults();
 }
 function canPick(teamId, player) {
@@ -494,7 +541,9 @@ function canPick(teamId, player) {
   if (!t || !player || room.status !== "live") return false;
   if (room.auction.turnTeamId !== teamId) return false;
   if (player.status !== "pending") return false;
-  if (squadCount(t) >= room.settings.squadMax) return false;
+  const entry = currentPickEntry();
+  if (entry && !sameCat(player.category, entry.category)) return false;
+  if (squadCount(t) >= planSquadSize()) return false;
   if (!player.local && t.overseas >= room.settings.overseasMax) return false;
   if (t.purseLeft < player.base) return false;
   return true;
@@ -1039,6 +1088,28 @@ function hostSetupHtml() {
       Unsold players ka Round 2 ho</label>
     <button class="btn btn-dark mt" id="saveSettings">Settings save karo</button>
   </details>
+  <details class="card" ${s.mode === "pick" ? "open" : ""}>
+    <summary>🎯 Drafting rounds — category aur picks (admin)</summary>
+    <p class="sub small mb">PSL style: pehle pehle round ki category se har team bari bari
+    player uthayegi, phir agla round. Maslan <b>Platinum ×1 → Diamond ×2 → Gold ×3 → Silver ×6</b>.
+    Category ka naam players wali category se bilkul same likho.</p>
+    <datalist id="catList">${[...new Set(playerList().map(pl => pl.category))]
+      .map(c => `<option value="${esc(c)}">`).join("")}</datalist>
+    ${(s.draftRounds && s.draftRounds.length ? s.draftRounds : DEFAULT_SETTINGS.draftRounds)
+      .map((r, i) => `<div class="grid2" style="align-items:end">
+        <div><label class="fld">Round ${i + 1} — Category</label>
+          <input type="text" data-roundcat="${i}" list="catList" value="${esc(r.category)}"></div>
+        <div><label class="fld">Har team ki picks</label>
+          <input type="number" data-roundpicks="${i}" value="${r.picks}" min="0" max="20"></div>
+      </div>
+      <button class="minibtn red" data-rounddel="${i}">🗑️ Round ${i + 1} hatao</button>`).join("")}
+    <div class="btnrow mt">
+      <button class="btn btn-dark" id="addRoundBtn">➕ New round add karo</button>
+      <button class="btn btn-green" id="saveRoundsBtn">Rounds save karo</button>
+    </div>
+    <p class="sub small">Total squad size: <b>${planSquadSize()} players</b> per team
+    (${draftPlan().map(r => esc(r.category) + " ×" + r.picks).join(" → ")})</p>
+  </details>
   <details class="card">
     <summary>🛡️ Team names (host)</summary>
     ${teamList().map(t => `
@@ -1104,6 +1175,37 @@ function bindHostSetup() {
     teamList().forEach(t => { t.purseLeft = s.purse; });
     push(); toast("Settings save ho gayin");
   };
+  const readRounds = () => {
+    const rounds = [];
+    app.querySelectorAll("[data-roundcat]").forEach(inp => {
+      const i = inp.dataset.roundcat;
+      const picksInp = app.querySelector('[data-roundpicks="' + i + '"]');
+      const category = inp.value.trim();
+      const picks = Math.max(0, parseInt(picksInp && picksInp.value) || 0);
+      if (category && picks > 0) rounds.push({ category, picks });
+    });
+    return rounds;
+  };
+  $("#saveRoundsBtn").onclick = () => {
+    const rounds = readRounds();
+    if (!rounds.length) return toast("Kam az kam ek round rakho");
+    room.settings.draftRounds = rounds;
+    push(); toast("🎯 Rounds save ho gaye: " +
+      rounds.map(r => r.category + " ×" + r.picks).join(" → "));
+  };
+  $("#addRoundBtn").onclick = () => {
+    const rounds = readRounds();
+    rounds.push({ category: "Silver", picks: 1 });
+    room.settings.draftRounds = rounds;
+    push(); toast("➕ New round add ho gaya — category aur picks set karke save karo");
+  };
+  app.querySelectorAll("[data-rounddel]").forEach(b => b.onclick = () => {
+    const rounds = readRounds();
+    rounds.splice(+b.dataset.rounddel, 1);
+    if (!rounds.length) return toast("Kam az kam ek round rakho");
+    room.settings.draftRounds = rounds;
+    push(); toast("Round hata diya");
+  });
   $("#saveTeams").onclick = () => {
     app.querySelectorAll("[data-teamname]").forEach(inp => {
       const t = room.teams[inp.dataset.teamname];
@@ -1284,11 +1386,13 @@ function renderPickDraft() {
     myTeamId, teamList().reduce((n, t) => n + squadCount(t), 0)].join("|");
   if (sig === auctionSig) return;
   auctionSig = sig;
-  const catRank = { Platinum: 0, Diamond: 1, Gold: 2, Silver: 3 };
-  const avail = playerList().filter(pl => pl.status === "pending")
-    .sort((x, y) => (catRank[x.category] ?? 4) - (catRank[y.category] ?? 4) || y.base - x.base);
+  const entry = currentPickEntry();
+  const curCat = entry ? entry.category : (a.category || "");
+  const availAll = playerList().filter(pl => pl.status === "pending");
+  const avail = availAll.filter(pl => sameCat(pl.category, curCat))
+    .sort((x, y) => y.base - x.base);
   const remainByCat = {};
-  avail.forEach(pl => { remainByCat[pl.category] = (remainByCat[pl.category] || 0) + 1; });
+  availAll.forEach(pl => { remainByCat[pl.category] = (remainByCat[pl.category] || 0) + 1; });
   app.innerHTML = `
     ${mode === "room" ? `<div class="card" style="padding:12px 18px">
       <b>Room ${esc(roomCode)}</b> <span class="muted small">· 🎯 Pick Draft
@@ -1296,12 +1400,12 @@ function renderPickDraft() {
     ${flashing ? `<div class="soldflash"><div class="big">${esc(flashData.big)}</div>
       <div class="to">${esc(flashData.to)}</div></div>` : ""}
     <div class="card">
-      <div class="meta">Round ${a.round || 1} · Pick ${(a.pickIndex || 0) + 1}/${totalPicks()}
+      <div class="meta">Round ${a.round || 1} — ${catPill(curCat)} · Pick ${(a.pickIndex || 0) + 1}/${totalPicks()}
         ${room.status === "paused" ? " · ⏸️ Paused" : ""}</div>
       ${turnTeam ? `<div class="pname">${myTurn ? "🎯 Tumhari pick hai!" :
         "🎯 " + esc(turnTeam.name) + " ki pick hai"}</div>
       <div class="leading"><span class="dot" style="background:${turnTeam.color}"></span>
-        ${myTurn ? "Neeche available players mein se ek pick karo — base price purse se katega."
+        ${myTurn ? "Is round mein sirf " + esc(curCat) + " category se pick hogi — base price purse se katega."
           : esc(turnTeam.ownerName || (turnTeam.isAI ? "AI Owner" : "")) + " player choose kar raha hai…"}</div>`
       : `<div class="pname">🎯 Pick Draft</div>`}
       <div class="timerwrap"><div class="timerbar" id="timerBar" style="width:100%"></div></div>
@@ -1317,17 +1421,17 @@ function renderPickDraft() {
       <div class="statgrid">
         <div class="stat"><div class="v">${fmt(myTeam.purseLeft, s.currency)}</div><div class="k">Purse left</div></div>
         <div class="stat"><div class="v">${myTeam.overseas}/${s.overseasMax}</div><div class="k">Overseas</div></div>
-        <div class="stat"><div class="v">${squadCount(myTeam)}/${s.squadMax}</div><div class="k">Squad (min ${s.squadMin})</div></div>
+        <div class="stat"><div class="v">${squadCount(myTeam)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax}</div><div class="k">Squad</div></div>
       </div>
       ${squadHtml(myTeam)}
     </div>` : ""}
-    <div class="card"><h3>Available players (${avail.length})</h3>
+    <div class="card"><h3>${esc(curCat)} players available (${avail.length})</h3>
       <input type="text" id="pickSearch" placeholder="🔍 Player search karo…" class="mb">
       <div class="plist" style="max-height:460px">
       ${avail.map(pl => {
         const ok = myTurn && canPick(myTeamId, pl);
         const why = !myTurn ? "" : !myTeam ? "" :
-          squadCount(myTeam) >= s.squadMax ? "Squad full" :
+          squadCount(myTeam) >= planSquadSize() ? "Squad full" :
           !pl.local && myTeam.overseas >= s.overseasMax ? "Overseas full" :
           myTeam.purseLeft < pl.base ? "Purse kam hai" : "";
         return `<div class="prow" data-name="${esc(pl.name.toLowerCase())}">
@@ -1344,7 +1448,7 @@ function renderPickDraft() {
           <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
           <div class="grow"><div class="tname">${esc(t.name)} ${t.id === myTeamId ? "✅" : ""} ${t.id === a.turnTeamId ? "🎯" : ""}</div>
           <div class="owner">${t.isAI ? "🤖 AI Owner" : esc(t.ownerName || "—")}</div></div>
-          <b>${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${s.squadMax} pl</b>
+          <b>${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
         </div>
         ${squadChipsHtml(t)}`).join("")}
       <p class="sub small mt">Remaining: ${Object.entries(remainByCat)
@@ -1442,7 +1546,7 @@ function renderAuction() {
       <div class="statgrid">
         <div class="stat"><div class="v">${fmt(myTeam.purseLeft, s.currency)}</div><div class="k">Purse left</div></div>
         <div class="stat"><div class="v">${myTeam.overseas}/${s.overseasMax}</div><div class="k">Overseas</div></div>
-        <div class="stat"><div class="v">${squadCount(myTeam)}/${s.squadMax}</div><div class="k">Squad (min ${s.squadMin})</div></div>
+        <div class="stat"><div class="v">${squadCount(myTeam)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax}</div><div class="k">Squad</div></div>
       </div>
       ${squadHtml(myTeam)}
     </div>` : ""}
@@ -1452,7 +1556,7 @@ function renderAuction() {
           <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
           <div class="grow"><div class="tname">${esc(t.name)} ${t.id === myTeamId ? "✅" : ""}</div>
           <div class="owner">${t.isAI ? "🤖 AI Owner" : esc(t.ownerName || "—")}</div></div>
-          <b>${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${s.squadMax} pl</b>
+          <b>${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${room.settings.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
         </div>
         ${squadChipsHtml(t)}`).join("")}
       <p class="sub small mt">Remaining: ${Object.entries(remainByCat)
@@ -1533,7 +1637,7 @@ function adminPanelHtml(context) {
     </div>`).join("")}
     <h3 class="mt">Rounds</h3>
     ${s.mode === "pick"
-      ? `<p class="sub small">🎯 Pick Draft — <b>Round ${a.round || 1}</b> · Pick ${(a.pickIndex || 0) + 1}/${totalPicks()} · bari snake order mein chalti hai (ek round seedha, agla ulta).</p>`
+      ? `<p class="sub small">🎯 Drafting — <b>Round ${a.round || 1} (${esc(a.category || "")})</b> · Pick ${(a.pickIndex || 0) + 1}/${totalPicks()} · plan: ${draftPlan().map(r => esc(r.category) + " ×" + r.picks).join(" → ")}</p>`
       : `<p class="sub small">Abhi <b>Round ${a.round || 1}</b> chal raha hai.
       Unsold Round 2: <b>${s.unsoldRound ? "ON" : "OFF"}</b></p>
     <div class="hostbar">
@@ -1541,9 +1645,40 @@ function adminPanelHtml(context) {
       ${context === "auction" ? `<button id="admUnsoldBack" ${unsold.length ? "" : "disabled"}>🔁 Unsold wapas lao (${unsold.length})</button>
       <button id="admEndRound">⏭️ Round khatam karo</button>` : ""}
     </div>`}
-    ${pickOrderHtml()}
+    ${room.settings.mode === "pick" ? pickTurnsHtml() : pickOrderHtml()}
     <button class="btn btn-red mt" id="admReset">♻️ Drafting reset karo (sab saaf)</button>
   </div>`;
+}
+function pickTurnsHtml() {
+  const a = room.auction;
+  if (!a.seq || room.status !== "live") return "";
+  const upcoming = a.seq.slice((a.pickIndex || 0) + 1);
+  if (!upcoming.length) return "";
+  return `<details class="mt"><summary style="cursor:pointer;font-weight:800">
+    🎯 Agli picks ka order (${upcoming.length}) — edit karo</summary>
+    <div class="hostbar mt"><button id="admShuffleTurns">🔀 Baqi picks shuffle karo</button></div>
+    <div class="orderlist mt">${upcoming.map((e, i) => {
+      const t = room.teams[e.teamId];
+      return `<div class="orderrow">
+      <span class="pos">${i + 1}</span>
+      <span class="grow"><b>${esc(t ? t.name : "?")}</b> <span class="muted small">Round ${e.round} · ${esc(e.category)}</span></span>
+      <button class="minibtn" data-turnmove="${i}|up" ${i === 0 ? "disabled" : ""}>⬆️</button>
+      <button class="minibtn" data-turnmove="${i}|down" ${i === upcoming.length - 1 ? "disabled" : ""}>⬇️</button>
+    </div>`; }).join("")}</div></details>`;
+}
+function adminMoveTurn(i, dir) {
+  const a = room.auction, base = (a.pickIndex || 0) + 1;
+  const j = dir === "up" ? i - 1 : i + 1;
+  if (base + i >= a.seq.length || base + j >= a.seq.length || j < 0) return;
+  const tmp = a.seq[base + i]; a.seq[base + i] = a.seq[base + j]; a.seq[base + j] = tmp;
+  auctionSig = ""; commitAll(); render();
+}
+function adminShuffleTurns() {
+  const a = room.auction, base = (a.pickIndex || 0) + 1;
+  const rest = shuffle(a.seq.slice(base));
+  a.seq = a.seq.slice(0, base).concat(rest);
+  addLog("🔀 Admin ne baqi picks ka order shuffle kar diya", "info");
+  auctionSig = ""; commitAll(); render();
 }
 function pickOrderHtml() {
   const pending = playerList().filter(pl => pl.status === "pending");
@@ -1645,6 +1780,10 @@ function bindAdminPanel() {
   const ub = $("#admUnsoldBack"); if (ub) ub.onclick = adminUnsoldBack;
   const er = $("#admEndRound"); if (er) er.onclick = adminEndRound;
   const sh = $("#admShuffle"); if (sh) sh.onclick = adminShuffleOrder;
+  const sht = $("#admShuffleTurns"); if (sht) sht.onclick = adminShuffleTurns;
+  app.querySelectorAll("[data-turnmove]").forEach(b => b.onclick = () => {
+    const [i, dir] = b.dataset.turnmove.split("|"); adminMoveTurn(+i, dir);
+  });
   app.querySelectorAll("[data-move]").forEach(b => b.onclick = () => {
     const [id, dir] = b.dataset.move.split("|"); adminMove(id, dir);
   });
