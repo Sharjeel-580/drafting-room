@@ -498,13 +498,24 @@ function draftPlan() {
 function planSquadSize() {
   return draftPlan().reduce((n, r) => n + Math.max(0, +r.picks || 0), 0);
 }
+function defaultPassOrder(teams, pass) {
+  // Bari ka default pattern: 1,2,3 -> 3,2,1 -> 2,3,1 -> phir wohi cycle
+  const kind = pass % 3;
+  if (kind === 1) return teams.slice().reverse();
+  if (kind === 2 && teams.length > 1) return teams.slice(1).concat(teams[0]);
+  return teams;
+}
 function buildPickSeq() {
   const teams = teamList(), seq = [];
+  const custom = (room.settings && room.settings.pickOrder) || [];
   let pass = 0;
   draftPlan().forEach((r, ri) => {
     for (let k = 0; k < Math.max(0, +r.picks || 0); k++) {
-      const order = pass % 2 ? teams.slice().reverse() : teams; // snake
-      order.forEach(t => seq.push({ teamId: t.id, category: r.category, round: ri + 1 }));
+      defaultPassOrder(teams, pass).forEach(t => {
+        const chosen = custom[seq.length];
+        const teamId = (chosen && room.teams[chosen]) ? chosen : t.id;
+        seq.push({ teamId, category: r.category, round: ri + 1 });
+      });
       pass++;
     }
   });
@@ -913,6 +924,8 @@ function normalizeRoom(r) {
   r.log = toArray(r.log);
   if (r.settings && r.settings.draftRounds)
     r.settings.draftRounds = toArray(r.settings.draftRounds);
+  if (r.settings && r.settings.pickOrder)
+    r.settings.pickOrder = toArray(r.settings.pickOrder);
   r.teams = r.teams || {}; r.players = r.players || {};
   Object.values(r.teams).forEach(t => { t.squad = t.squad || {}; });
   r.auction = r.auction || { currentPlayerId: null, passedBy: {} };
@@ -1200,6 +1213,33 @@ function hostSetupHtml() {
     (${draftPlan().map(r => esc(r.category) + " ×" + r.picks).join(" → ")})</p>
   </details>
   <details class="card">
+    <summary>🎯 Picks ka order — har pick par team choose karo (admin)</summary>
+    <p class="sub small mb">Teams ki bari kis tarteeb se aayegi. Default: pehle
+    <b>1, 2, 3</b> phir <b>3, 2, 1</b> phir <b>2, 3, 1</b> — har pick ke dropdown se
+    koi bhi team laga sakte ho, phir save karo.</p>
+    ${(() => {
+      const teams = teamList();
+      const seq = buildPickSeq();
+      let lastRound = 0;
+      return seq.map((e, i) => {
+        const head = e.round !== lastRound
+          ? `<h4 class="mt">Round ${e.round} — ${esc(e.category)}</h4>` : "";
+        lastRound = e.round;
+        return head + `<div class="orderrow">
+          <span class="pos">${i + 1}</span>
+          <span class="grow muted small">${esc(e.category)} pick</span>
+          <select data-pickorder="${i}" style="max-width:190px">
+            ${teams.map(t => `<option value="${t.id}" ${t.id === e.teamId ? "selected" : ""}>${esc(t.name)}</option>`).join("")}
+          </select>
+        </div>`;
+      }).join("");
+    })()}
+    <div class="btnrow mt">
+      <button class="btn btn-green" id="savePickOrderBtn">Pick order save karo</button>
+      <button class="btn btn-white" id="resetPickOrderBtn">Default order (1,2,3 → 3,2,1 → 2,3,1)</button>
+    </div>
+  </details>
+  <details class="card">
     <summary>🛡️ Team names (host)</summary>
     ${teamList().map(t => `
       <label class="fld">${esc(t.city || t.name)}</label>
@@ -1295,6 +1335,18 @@ function bindHostSetup() {
     room.settings.draftRounds = rounds;
     push(); toast("Round hata diya");
   });
+  $("#savePickOrderBtn").onclick = () => {
+    const order = [];
+    app.querySelectorAll("[data-pickorder]").forEach(sel => {
+      order[+sel.dataset.pickorder] = sel.value;
+    });
+    room.settings.pickOrder = order;
+    push(); toast("🎯 Pick order save ho gaya");
+  };
+  $("#resetPickOrderBtn").onclick = () => {
+    room.settings.pickOrder = [];
+    push(); toast("Default order lag gaya: 1,2,3 → 3,2,1 → 2,3,1");
+  };
   $("#saveTeams").onclick = () => {
     app.querySelectorAll("[data-teamname]").forEach(inp => {
       const t = room.teams[inp.dataset.teamname];
