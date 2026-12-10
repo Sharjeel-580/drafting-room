@@ -318,7 +318,7 @@ const DEFAULT_SETTINGS = {
   timerSec: 15, currency: "Cr", aiFill: true, unsoldRound: true, mode: "pick",
   draftRounds: [ { category: "Platinum", picks: 1 }, { category: "Diamond", picks: 2 },
     { category: "Gold", picks: 3 }, { category: "Silver", picks: 4 },
-    { category: "Emerging", picks: 2 } ]
+    { category: "Emerging", picks: 4 } ]
 };
 
 /* ---------------- Utilities ---------------- */
@@ -1096,7 +1096,7 @@ function hostSetupHtml() {
   <details class="card" ${s.mode === "pick" ? "open" : ""}>
     <summary>🎯 Drafting rounds — category aur picks (admin)</summary>
     <p class="sub small mb">PSL style: pehle pehle round ki category se har team bari bari
-    player uthayegi, phir agla round. Maslan <b>Platinum ×1 → Diamond ×2 → Gold ×3 → Silver ×4 → Emerging ×2</b>.
+    player uthayegi, phir agla round. Maslan <b>Platinum ×1 → Diamond ×2 → Gold ×3 → Silver ×4 → Emerging ×4</b>.
     Category ka naam players wali category se bilkul same likho.</p>
     <datalist id="catList">${[...new Set(playerList().map(pl => pl.category))]
       .map(c => `<option value="${esc(c)}">`).join("")}</datalist>
