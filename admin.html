@@ -742,8 +742,7 @@ function applyPick(teamId, playerId) {
   pl.status = "sold"; pl.soldTo = t.id; pl.soldPrice = pl.base;
   room.lastSale = { playerId: pl.id, teamId: t.id, price: pl.base,
     pickIndex: room.auction.pickIndex };
-  addLog("🎯 " + t.name + " ne " + pl.name + " pick kiya (" +
-    fmt(pl.base, room.settings.currency) + ")", "sold");
+  addLog("🎯 " + t.name + " ne " + pl.name + " pick kiya", "sold");
   flashData = { big: "🎆 PICKED!", to: pl.name, by: t.name, color: t.color };
   flashUntil = Date.now() + 2200; sndSold();
   room.auction.pickIndex++;
@@ -776,7 +775,6 @@ function requestPick(playerId) {
     <div class="pbig">${esc(pl.name)}</div>
     <p class="sub">${catPill(pl.category)} ${esc(pl.role)} ·
       ${pl.local ? "🇵🇰 Local" : "🌍 Intl"}<br>
-      Price: <b>${fmt(pl.base, room.settings.currency)}</b> purse se katega<br>
       Team: <b>${esc(t.name)}</b> · Squad ${squadCount(t) + 1}/${planSquadSize()}</p>
     <button class="btn btn-green" id="confirmPickBtn" style="font-size:17px;padding:16px">
       ✅ Confirm — yehi player pick karo</button>
@@ -1831,7 +1829,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     <summary>👥 Players list (${playerList().length})</summary>
     <p class="sub small mb">Apni league ke players dalne ke liye neeche list paste karo —
     har line mein ek player. Format: <b>Name, Category, Role, Base</b>
-    (Category/Role/Base optional). Misal: <i>Ali Raza, Gold, AR, 0.9</i></p>
+    (Category/Role optional). Misal: <i>Ali Raza, Gold, AR</i></p>
     <textarea id="importBox" rows="5" placeholder="Player ka naam har line mein…"></textarea>
     <div class="btnrow mt">
       <button class="btn btn-green" id="importBtn">Import players</button>
@@ -1847,7 +1845,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     <label class="fld">Ek player add karo</label>
     <div class="grid2">
       <input type="text" id="npName" placeholder="Naam">
-      <input type="number" id="npBase" placeholder="Base price" step="0.1" min="0">
+      ${room.settings.mode === "auction" ? `<input type="number" id="npBase" placeholder="Base price" step="0.1" min="0">` : `<input type="hidden" id="npBase" value="0">`}
       <input type="text" id="npCat" list="catList" value="Gold"
         placeholder="Category (maslan Silver 1)">
       <select id="npRole"><option>Bat</option><option>Bowl</option>
@@ -1860,7 +1858,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     <div class="plist">
       ${playerList().map(p => `
         <div class="prow"><div class="grow"><b>${esc(p.name)}</b>
-          <span class="muted small">· ${esc(p.category)} · ${esc(p.role)} · ${p.local ? "Local" : "Intl"} · Base ${fmt(p.base, s.currency)}</span></div>
+          <span class="muted small">· ${esc(p.category)} · ${esc(p.role)} · ${p.local ? "Local" : "Intl"}${s.mode === "auction" ? ` · Base ${fmt(p.base, s.currency)}` : ""}</span></div>
           <button class="minibtn" data-editplayer="${p.id}" title="Edit karo">✏️</button>
           <button class="delbtn" data-del="${p.id}" title="Delete karo">✕</button></div>`).join("")}
     </div>
@@ -2135,7 +2133,7 @@ function squadHtml(team) {
     .filter(x => x.p)
     .sort((a, b) => b.price - a.price)
     .map(x => `<li><span>${esc(x.p.name)} <span class="muted small">· ${esc(x.p.role)}${x.p.local ? "" : " · Intl"}</span></span>
-      <span class="price">${fmt(x.price, room.settings.currency)}</span></li>`).join("")}</ul>`;
+      ${room.settings.mode === "auction" ? `<span class="price">${fmt(x.price, room.settings.currency)}</span>` : ""}</li>`).join("")}</ul>`;
 }
 let lastAlertKey = null;
 function activityHtml() {
@@ -2172,7 +2170,7 @@ function pickHistoryHtml() {
     <div class="logfeed">${hist.map(h =>
       `<div class="item"><b>Pick #${h.n}</b> · ${esc(h.round)} ·
        <b>${esc(h.playerName)}</b> → ${esc(h.teamName)} ·
-       ${fmt(h.price, room.settings.currency)}</div>`).join("")}</div></div>`;
+       ${room.settings.mode === "auction" ? fmt(h.price, room.settings.currency) : ""}</div>`).join("")}</div></div>`;
 }
 function audienceToolsHtml() {
   if (spectator) return "";
@@ -2276,7 +2274,7 @@ function allPlayersHtml() {
           <div class="grow">
             <b ${picked ? 'style="filter:blur(.7px);opacity:.75"' : ""}>${esc(pl.name)}</b>
             ${catPill(pl.category)}
-            <span class="muted small">· ${esc(pl.role)} · ${pl.local ? "🇵🇰 Local" : "🌍 Intl"} · ${fmt(pl.base, s.currency)}</span>
+            <span class="muted small">· ${esc(pl.role)} · ${pl.local ? "🇵🇰 Local" : "🌍 Intl"}${s.mode === "auction" ? ` · ${fmt(pl.base, s.currency)}` : ""}</span>
             ${t ? `<br><b style="color:${t.color}">✅ Picked by ${esc(t.name)}</b>` :
               pl.status === "unsold" ? `<br><span class="muted small">❌ Unsold</span>` : ""}
           </div>
@@ -2308,7 +2306,7 @@ function squadChipsHtml(team) {
   return `<div class="squadchips">${ids
     .map(id => ({ p: room.players[id], price: team.squad[id] }))
     .filter(x => x.p)
-    .map(x => `<span class="chip">${esc(x.p.name)} <b>${fmt(x.price, room.settings.currency)}</b></span>`)
+    .map(x => `<span class="chip">${esc(x.p.name)}${s.mode === "auction" ? ` <b>${fmt(x.price, room.settings.currency)}</b>` : ""}</span>`)
     .join("")}</div>`;
 }
 function renderPickDraft() {
@@ -2361,7 +2359,7 @@ function renderPickDraft() {
       ${turnTeam ? `<div class="pname">${myTurn ? "🎯 Tumhari pick hai!" :
         "🎯 " + esc(turnTeam.name) + " ki pick hai"}</div>
       <div class="leading"><span class="dot" style="background:${turnTeam.color}"></span>
-        ${myTurn ? "Is round mein sirf neeche wale " + esc(curCat) + " players mein se pick hogi — base price purse se katega."
+        ${myTurn ? "Is round mein sirf neeche wale " + esc(curCat) + " players mein se pick hogi."
           : esc(turnTeam.ownerName || (turnTeam.isAI ? "AI Owner" : "")) + " player choose kar raha hai…"}</div>`
       : `<div class="pname">🎯 Pick Draft</div>`}
       <div class="timerwrap"><div class="timerbar" id="timerBar" style="width:100%"></div></div>
@@ -2394,7 +2392,7 @@ function renderPickDraft() {
           myTeam.purseLeft < pl.base ? "Purse kam hai" : "";
         return `<div class="prow" data-name="${esc(pl.name.toLowerCase())}" ${picked ? 'style="opacity:.65"' : ""}>
           <div class="grow"><b>${esc(pl.name)}</b> ${catPill(pl.category)}
-          <span class="muted small">· ${esc(pl.role)} · ${pl.local ? "🇵🇰 Local" : "🌍 Intl"} · ${fmt(pl.base, s.currency)}${why ? " · " + why : ""}</span>
+          <span class="muted small">· ${esc(pl.role)} · ${pl.local ? "🇵🇰 Local" : "🌍 Intl"}${s.mode === "auction" ? ` · ${fmt(pl.base, s.currency)}` : ""}${why ? " · " + why : ""}</span>
           ${picked ? `<br><span class="pill pill-emerging">✅ Picked by ${esc(pickedBy)}</span>` : ""}</div>
           <button class="pickbtn" data-pickplayer="${pl.id}" ${ok ? "" : "disabled"}>${picked ? "Picked" : "Pick"}</button>
         </div>`;
@@ -2570,9 +2568,9 @@ function adminPanelHtml(context) {
             <div class="stat"><div class="v">${sold.length}</div><div class="k">Sold</div></div>
       <div class="stat"><div class="v">${unsold.length}</div><div class="k">Unsold</div></div>
       <div class="stat"><div class="v">${remaining}</div><div class="k">Remaining</div></div>
-      <div class="stat"><div class="v">${fmt(spent, s.currency)}</div><div class="k">Total spent</div></div>
+      ${s.mode === "auction" ? `<div class="stat"><div class="v">${fmt(spent, s.currency)}</div><div class="k">Total spent</div></div>` : ""}
     </div>
-    ${top ? `<p class="sub small">🔥 Sab se mehnga: <b>${esc(top.name)}</b> — ${fmt(top.soldPrice, s.currency)} (${esc(room.teams[top.soldTo] ? room.teams[top.soldTo].name : "")})</p>` : ""}
+    ${top && s.mode === "auction" ? `<p class="sub small">🔥 Sab se mehnga: <b>${esc(top.name)}</b> — ${fmt(top.soldPrice, s.currency)} (${esc(room.teams[top.soldTo] ? room.teams[top.soldTo].name : "")})</p>` : ""}
     ${unsold.length ? `<p class="sub small">❌ Unsold: ${unsold.map(pl => esc(pl.name)).join(", ")}</p>` : ""}
     ${context === "auction" ? `<h3 class="mt">${s.mode === "pick" ? "Pick control" : "Auction control"}</h3>
     ${room.settings.mode === "pick" && a.awaitingNext && room.status === "live" ?
@@ -2991,7 +2989,7 @@ function summaryText() {
     Object.keys(t.squad || {})
       .map(id => ({ p: room.players[id], price: t.squad[id] }))
       .filter(x => x.p).sort((a, b) => b.price - a.price)
-      .forEach(x => { out += "• " + x.p.name + " — " + fmt(x.price, s.currency) + "\n"; });
+      .forEach(x => { out += "• " + x.p.name + (s.mode === "auction" ? " — " + fmt(x.price, s.currency) : "") + "\n"; });
   });
   const unsold = playerList().filter(p => p.status === "unsold");
   if (unsold.length) out += "\n❌ Unsold: " + unsold.map(p => p.name).join(", ") + "\n";
