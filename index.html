@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Drafting Room — Player Auction</title>
+<title>Drafting Room — Apni Team Banao</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   :root {
@@ -43,10 +43,38 @@
     width: 40px; height: 40px; font-size: 18px; cursor: pointer; line-height: 1;
   }
   .hero {
-    background: linear-gradient(145deg, var(--green-deep), var(--green-dark) 55%, var(--green));
-    color: #fff; border-radius: 20px; padding: 30px 24px 26px; margin-bottom: 16px;
-    box-shadow: 0 10px 28px rgba(4,61,30,.28);
+    position: relative; overflow: hidden;
+    background:
+      repeating-linear-gradient(115deg, rgba(255,255,255,.045) 0 14px, transparent 14px 28px),
+      radial-gradient(420px 220px at 85% -40px, rgba(255,210,63,.35), transparent 60%),
+      linear-gradient(145deg, var(--green-deep), var(--green-dark) 55%, var(--green));
+    color: #fff; border-radius: 22px; padding: 32px 24px 26px; margin-bottom: 16px;
+    box-shadow: 0 12px 30px rgba(4,61,30,.30);
   }
+  .hero .bigball { position: absolute; right: -14px; bottom: -30px; font-size: 118px;
+    opacity: .16; transform: rotate(-14deg); pointer-events: none; }
+  .catrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; position: relative; }
+  .catrow span { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25);
+    color: #fff; font-size: 11.5px; font-weight: 800; letter-spacing: .4px;
+    padding: 5px 10px; border-radius: 999px; }
+  .livebadge { display: inline-flex; align-items: center; gap: 6px; background: #c8102e;
+    color: #fff; font-size: 11px; font-weight: 900; letter-spacing: 1.4px;
+    padding: 4px 10px; border-radius: 999px; margin-bottom: 12px; }
+  .livebadge i { width: 7px; height: 7px; border-radius: 50%; background: #fff;
+    animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+  .choicegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .choice { border: 2px solid var(--border); background: var(--card); color: var(--ink);
+    border-radius: 16px; padding: 16px 10px; cursor: pointer; text-align: center;
+    font-family: inherit; transition: transform .08s ease; }
+  .choice:active { transform: scale(.97); }
+  .choice .ic { font-size: 30px; display: block; margin-bottom: 6px; }
+  .choice b { font-size: 15px; display: block; }
+  .choice small { color: var(--muted); font-size: 12px; line-height: 1.35; display: block; margin-top: 3px; }
+  .choice.primary { border-color: var(--green); background: rgba(10,122,61,.07); }
+  .steps { display: flex; gap: 8px; margin-top: 4px; }
+  .steps div { flex: 1; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .steps b { display: block; font-size: 20px; margin-bottom: 2px; }
   .eyebrow { color: var(--yellow); font-weight: 800; font-size: 12px; letter-spacing: 2.2px; margin-bottom: 10px; }
   .hero h1 { font-size: 32px; line-height: 1.15; font-weight: 900; margin-bottom: 10px; }
   .hero p { color: #d9ecdd; font-size: 15px; line-height: 1.5; }
@@ -833,12 +861,15 @@ function renderLanding() {
   const joinCode = new URLSearchParams(location.search).get("room") || "";
   app.innerHTML = `
     <div class="hero">
+      <div class="bigball">🏏</div>
+      ${IS_ADMIN_PAGE ? "" : `<div class="livebadge"><i></i>LIVE DRAFTING</div>`}
       <div class="eyebrow">${IS_ADMIN_PAGE ? "👑 MAIN ADMIN PANEL" : "🏏 PLAYER DRAFTING"}</div>
       <h1>${IS_ADMIN_PAGE ? "Admin panel — room banao, drafting chalao."
         : "Drafting join karo — apni team banao."}</h1>
       <p>${IS_ADMIN_PAGE
         ? "Yahan se room banta hai. Owners ko sirf join wala link bhejo — wo na solo khel sakenge, na room bana sakenge."
         : "Admin ne jo room code aur team key bheji hai, wo dalo aur apni team join karo. Drafting live yahin chalegi."}</p>
+      <div class="catrow"><span>💎 Platinum</span><span>🔷 Diamond</span><span>🥇 Gold</span><span>🥈 Silver</span><span>🌱 Emerging</span></div>
     </div>
     ${firebaseReady() ? "" : `<div class="banner banner-warn">
       <b>Multiplayer setup pending.</b> Solo mode is ready to play right now.
@@ -859,14 +890,29 @@ function renderLanding() {
       ${IS_ADMIN_PAGE ? `
       <button class="btn btn-green" id="createBtn">👑 Create Room (admin)</button>
       <button class="btn btn-white" id="soloBtn">🏏 Play Solo (vs AI) — test</button>
-      <div class="divider">ya code se join karo</div>` : `
-      <h3 style="margin-top:0">🎯 Drafting join karo</h3>`}
+      <div class="divider">ya code se join karo</div>
       <input type="text" id="joinCode" class="codeinput" placeholder="CODE" maxlength="6"
         value="${esc(joinCode)}" autocomplete="off">
       <div class="btnrow mt">
         <button class="btn btn-green" id="joinBtn">Join as Owner</button>
         <button class="btn btn-white" id="watchBtn">👀 Watch Live</button>
+      </div>` : `
+      <h3 style="margin-top:0">Room code dalo</h3>
+      <input type="text" id="joinCode" class="codeinput" placeholder="CODE" maxlength="6"
+        value="${esc(joinCode)}" autocomplete="off">
+      <div class="choicegrid">
+        <button class="choice primary" id="joinBtn">
+          <span class="ic">🎯</span><b>Team Owner</b>
+          <small>Apni team join karke players pick karo</small></button>
+        <button class="choice" id="watchBtn">
+          <span class="ic">👀</span><b>Watch Live</b>
+          <small>Players aur dekhne walon ke liye — drafting live dekho</small></button>
       </div>
+      <div class="steps mt">
+        <div><b>1️⃣</b>Code dalo</div>
+        <div><b>2️⃣</b>Team choose karo</div>
+        <div><b>3️⃣</b>Bari par pick karo</div>
+      </div>`}
     </div>
     <div class="card">
       <h3>${IS_ADMIN_PAGE ? "Admin ka kaam" : "Kaise join karna hai"}</h3>
@@ -1126,7 +1172,9 @@ function renderLobby() {
       <div class="hint">Ye code team owners ko bhejo — sab online join karke apni team pick karenge.
       ${spectator ? "Tum spectator ho, drafting live dekh sakoge." : ""}<br>
       ${s.mode === "pick" ? "🎯 <b>Pick Draft mode</b> — har team apni bari par player pick karegi." : "🔨 <b>Auction mode</b> — bidding hogi."}</div>
-      ${shareLink ? `<button class="btn btn-white mt" id="copyLink">🔗 Join link copy karo</button>` : ""}
+      ${shareLink ? `<button class="btn btn-white mt" id="copyLink">🔗 Owner join link copy karo</button>
+      <button class="btn btn-white" id="copyWatchLink">👀 Watch link copy karo (players ke liye)</button>
+      <button class="btn btn-green" id="shareWatchWhatsApp">📲 Watch link WhatsApp par bhejo</button>` : ""}
     </div>
     <div class="card">
       <label class="fld" style="margin-top:0">Your name (optional)</label>
@@ -1216,6 +1264,16 @@ function renderLobby() {
   };
   const sb = $("#startBtn"); if (sb) sb.onclick = hostStart;
   const lat = $("#lobbyAddTeam"); if (lat) lat.onclick = adminAddTeam;
+  const cwl = $("#copyWatchLink");
+  if (cwl) cwl.onclick = () => copyText(shareLink + "&watch=1",
+    "👀 Watch link copy ho gaya — players ko bhej do");
+  const sww = $("#shareWatchWhatsApp");
+  if (sww) sww.onclick = () => {
+    const msg = "👀 " + (room.settings.tournamentName || "Drafting") +
+      " live dekho!\nIs link par click karo, drafting live khul jayegi:\n" +
+      shareLink + "&watch=1";
+    window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+  };
   const cl = $("#copyLink");
   if (cl) cl.onclick = () => copyText(shareLink, "Link copy ho gaya — owners ko bhej do");
   if (isHost) { bindAdminPanel(); bindHostSetup(); }
@@ -2312,6 +2370,8 @@ function render() {
   if (code && teamId && key && !IS_ADMIN_PAGE) {
     pendingAutoJoin = { teamId, key };
     joinRoom(code, false);
+  } else if (code && q.get("watch") && !IS_ADMIN_PAGE) {
+    joinRoom(code, true);
   } else renderLanding();
 })();
 </script>
