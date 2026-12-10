@@ -2139,10 +2139,17 @@ function squadHtml(team) {
 }
 let lastAlertKey = null;
 function activityHtml() {
-  const items = (room.log || []).slice(0, 5);
-  if (!items.length) return "";
+  const hist = (room.pickHistory || []).slice().reverse();
+  if (!hist.length) return "";
   return `<div class="card activity"><h3>📡 Kis ne kisko pick kiya</h3>
-    ${items.map(l => `<div class="item">${esc(l.text)}</div>`).join("")}</div>`;
+    ${hist.map(h => {
+      const t = room.teams[h.teamId];
+      return `<div class="item" style="display:flex;align-items:center;gap:9px">
+        <span class="grow"><b>${esc(h.playerName)}</b>
+        <span class="muted small">· ${esc(h.round)}</span></span>
+        ${t ? `<span class="badge sm" style="background:${t.color}">${initials(t.name)}</span>` : ""}
+        <b>${esc(h.teamName)}</b></div>`;
+    }).join("")}</div>`;
 }
 function countersHtml() {
   const size = room.settings.mode === "pick" ? planSquadSize() : room.settings.squadMax;
@@ -2332,7 +2339,6 @@ function renderPickDraft() {
       ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span>
       <span style="float:right">${netPillHtml()}</span></div>` : ""}
     ${flashing ? flashHtml() : ""}
-    ${activityHtml()}
     ${audienceToolsHtml()}
     ${a.awaitingNext && room.status === "live" ? `<div class="card" style="text-align:center">
       <div style="font-size:34px">⏳</div>
@@ -2412,6 +2418,7 @@ function renderPickDraft() {
     ${countersHtml()}
     ${pickHistoryHtml()}
     <div>${allPlayersHtml()}</div>
+    ${activityHtml()}
     <div class="card hideclean"><h3>Pick log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
@@ -2476,7 +2483,6 @@ function renderAuction() {
       ${spectator ? "· 👀 Spectator" : ""} ${isHost ? "· 👑 Host" : ""}</span>
       <span style="float:right">${netPillHtml()}</span></div>` : ""}
     ${flashing ? flashHtml() : ""}
-    ${activityHtml()}
     ${audienceToolsHtml()}
     ${cur ? `<div class="card">
       <div class="meta">${doneCount + 1}/${total} · ${catPill(cur.category)} ${esc(cur.role)} ·
@@ -2528,6 +2534,7 @@ function renderAuction() {
         .map(([k, v]) => esc(k) + " " + v).join(" · ") || "none"}</p>
     </div>
     ${allPlayersHtml()}
+    ${activityHtml()}
     <div class="card"><h3>Sale log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
