@@ -318,6 +318,13 @@
   @keyframes confFall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; }
     85% { opacity: 1; }
     100% { transform: translateY(580px) rotate(680deg); opacity: 0; } }
+  details.card > summary { cursor: pointer; font-weight: 800; font-size: 17px;
+    list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: "▾"; font-size: 20px; opacity: .7;
+    transition: transform .2s; }
+  details.card[open] > summary::after { transform: rotate(180deg); }
+  details.card[open] > summary { margin-bottom: 12px; }
   @media (prefers-reduced-motion: reduce) {
     .pickoverlay, .pickcard, .pickcard *, .confetti {
       animation-duration: .01s !important; animation-delay: 0s !important; } }
@@ -835,7 +842,7 @@ function sendPick(playerId) {
   roomRef.child("pickRequest").set({ teamId: myTeamId, playerId,
     pickId: clientId + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
     t: Date.now() });
-  toast("Pick bhej di…");
+  toast("Pick sent…");
 }
 function bestAutoPick(teamId) {
   const avail = playerList().filter(pl => canPick(teamId, pl));
@@ -1032,7 +1039,7 @@ function syncPending() {
     return Object.assign({}, cur || {}, payload); // admin confirmed priority
   }, (err, committed) => {
     pendingSync = false; saveLocal(); updateNetPill();
-    if (committed) toast("✅ Offline data server se sync ho gaya");
+    if (committed) toast("✅ Offline data synced to server");
   });
 }
 function updateNetPill() {
@@ -1075,8 +1082,8 @@ function startLoops() {
         room.auction.awaitingNext) {
       const leftW = (room.auction.waitEndsAt || 0) - nowMs();
       const wt = $("#waitText");
-      if (wt) wt.textContent = "⏳ Next pick " +
-        Math.max(0, Math.ceil(leftW / 1000)) + " sec mein khud start hogi…";
+      if (wt) wt.textContent = "⏳ Next pick starts in " +
+        Math.max(0, Math.ceil(leftW / 1000)) + " sec…";
       if (leftW <= 0 && (mode === "solo" || isHost)) {
         if (isHost) hostNextPick(); else advancePickTurn();
       }
@@ -1132,10 +1139,10 @@ function isAdminLoggedIn() {
 }
 async function adminLogin(id, pass) {
   if (String(id || "").trim().toLowerCase() !== ADMIN_ID) {
-    toast("❌ Login ID ghalat hai"); return false;
+    toast("❌ Wrong login ID"); return false;
   }
   if (await sha256Hex(String(pass || "").trim()) !== ADMIN_PASS_HASH) {
-    toast("❌ Password ghalat hai"); return false;
+    toast("❌ Wrong password"); return false;
   }
   sessionStorage.setItem("dr_admin_ok", ADMIN_PASS_HASH);
   toast("👑 Welcome, Dazy!");
@@ -1158,8 +1165,8 @@ function renderLanding() {
       <h1>${esc(tournamentBrand())}</h1>
       <p class="subtitle">The Road to Glory Begins Here</p>
       <p>${IS_ADMIN_PAGE
-        ? "Room banao, tournament, teams, players, rounds aur live drafting yahan se chalao."
-        : "Admin login karo ya live drafting dekho. Team owners apne share link se aayenge."}</p>
+        ? "Create a room and run the tournament, teams, players, rounds and live drafting from here."
+        : "Log in as admin or watch the live drafting. Team owners join from their share link."}</p>
       <div class="catrow"><span>💎 Platinum</span><span>🔷 Diamond</span><span>🥇 Gold</span><span>🥈 Silver</span><span>🌱 Emerging</span></div>
     </div>
     ${firebaseReady() ? "" : `<div class="banner banner-warn">
@@ -1170,10 +1177,10 @@ function renderLanding() {
       try {
         const last = JSON.parse(localStorage.getItem("dr_last_room"));
         return `<div class="card">
-          <h3 style="margin-top:0">▶️ Pichli drafting continue karo</h3>
+          <h3 style="margin-top:0">▶️ Continue previous drafting</h3>
           <p class="sub">${last.name ? "🏆 <b>" + esc(last.name) + "</b> · " : ""}Room <b>${esc(last.code)}</b>
-          — teams, players, rounds sab wahi save hain, new se start nahi karna parega.</p>
-          <button class="btn btn-green" id="continueBtn">▶️ Wahi se shuru karo (Room ${esc(last.code)})</button>
+          — teams, players and rounds are all saved there.</p>
+          <button class="btn btn-green" id="continueBtn">▶️ Continue (Room ${esc(last.code)})</button>
         </div>`;
       } catch (e) { return ""; }
     })() : ""}
@@ -1186,12 +1193,12 @@ function renderLanding() {
       <input type="password" id="adminPassInput" placeholder="Password" autocomplete="current-password"
         style="width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:12px;
         font-size:16px;font-family:inherit;background:var(--card);color:var(--ink)">
-      <button class="btn btn-green mt" id="adminLoginBtn2">👑 Login karo</button>
-      <div class="divider">ya code se join karo</div>` : IS_ADMIN_PAGE ? `
+      <button class="btn btn-green mt" id="adminLoginBtn2">👑 Log in</button>
+      <div class="divider">or join with a code</div>` : IS_ADMIN_PAGE ? `
       <p class="sub" style="text-align:center">👑 <b>Admin logged in: dazy</b></p>
-      <button class="btn btn-green" id="createBtn">👑 Nayi drafting banao</button>
+      <button class="btn btn-green" id="createBtn">👑 Create new drafting</button>
       <button class="btn btn-white" id="adminLogoutBtn">🚪 Admin logout</button>
-      <div class="divider">ya code se join karo</div>
+      <div class="divider">or join with a code</div>
       <input type="text" id="joinCode" class="codeinput" placeholder="CODE" maxlength="6"
         value="${esc(joinCode)}" autocomplete="off">
       <div class="btnrow mt">
@@ -1200,18 +1207,18 @@ function renderLanding() {
       </div>` : `
       <button class="accessbtn access-admin" id="adminLoginBtn">
         <b>👑 ADMIN LOGIN</b>
-        <small>Tournament, teams, players, rounds aur live drafting manage karo</small></button>
+        <small>Manage tournament, teams, players, rounds and live drafting</small></button>
       <button class="accessbtn access-audience" id="audienceBtn">
         <b>🔴 WATCH LIVE</b>
-        <small>Audience ke liye — live drafting dekho, picks, squads, history, sab updates</small></button>
+        <small>For the audience — live picks, squads, history and every update</small></button>
       <div id="audiencePanel" style="display:none">
-        <h3 class="mt">📺 Live drafting dekho</h3>
+        <h3 class="mt">📺 Watch live drafting</h3>
         <label class="fld">Room code</label>
         <input type="text" id="watchCode" class="codeinput" placeholder="CODE" maxlength="6"
           value="${esc(joinCode)}" autocomplete="off">
         <button class="btn mt" id="watchBtn"
           style="background:linear-gradient(135deg,#0077ff,#0a2a6b);color:#fff">
-          🔴 Live drafting kholo</button>
+          🔴 Open live drafting</button>
       </div>
       </div>`}
     </div>
@@ -1221,12 +1228,12 @@ function renderLanding() {
     try {
       const last = JSON.parse(localStorage.getItem("dr_last_room"));
       if (last && last.code) joinRoom(last.code, false);
-    } catch (e) { toast("Pichla room nahi mila"); }
+    } catch (e) { toast("Previous room not found"); }
   };
   const soloBtn = $("#soloBtn"); if (soloBtn) soloBtn.onclick = renderSoloPick;
   const createBtn = $("#createBtn");
   if (createBtn) createBtn.onclick = () => {
-    if (!firebaseReady()) return toast("Pehle Firebase setup karo — guide dekho");
+    if (!firebaseReady()) return toast("Set up Firebase first — see the guide");
     createRoom();
   };
   const loginBtn = $("#adminLoginBtn2");
@@ -1241,7 +1248,7 @@ function renderLanding() {
   const logoutBtn = $("#adminLogoutBtn");
   if (logoutBtn) logoutBtn.onclick = () => {
     sessionStorage.removeItem("dr_admin_ok"); localStorage.removeItem("dr_admin_ok");
-    toast("Admin logout ho gaya");
+    toast("Admin logged out");
     renderLanding();
   };
   const joinBtnEl = $("#joinBtn");
@@ -1268,11 +1275,11 @@ function renderLanding() {
   const loadTeamsBtn = $("#loadTeamsBtn");
   if (loadTeamsBtn) loadTeamsBtn.onclick = async () => {
     const code = $("#joinCode").value.trim();
-    if (!code) return toast("Room code likho");
-    if (!await ensureFirebase()) return toast("Net slow hai — dobara try karo");
-    toast("Teams aa rahi hain…");
+    if (!code) return toast("Enter the room code");
+    if (!await ensureFirebase()) return toast("Network is slow — try again");
+    toast("Loading teams…");
     db.ref("rooms/" + code).once("value").then(snap => {
-      if (!snap.exists()) return toast("Room nahi mila — code check karo");
+      if (!snap.exists()) return toast("Room not found — check the code");
       const val = normalizeRoom(snap.val());
       if (val.settings.tournamentName)
         localStorage.setItem("dr_tournament_name", val.settings.tournamentName);
@@ -1281,8 +1288,8 @@ function renderLanding() {
         `<option value="${t.id}">${esc(t.name)}${t.ownerName && !t.isAI
           ? " — " + esc(t.ownerName) : ""}</option>`).join("");
       $("#ownerTeamBox").style.display = "block";
-      toast("Apni team choose karo aur team key dalo");
-    }).catch(e => toast("Teams nahi aayen: " + e.message));
+      toast("Choose your team and enter the team key");
+    }).catch(e => toast("Could not load teams: " + e.message));
   };
   const ownerJoinBtn = $("#ownerJoinBtn");
   if (ownerJoinBtn) ownerJoinBtn.onclick = async () => {
@@ -1290,21 +1297,21 @@ function renderLanding() {
     const teamId = $("#ownerTeamSelect").value;
     const key = $("#ownerKeyInput").value.trim();
     const name = $("#ownerNameInput").value.trim();
-    if (!teamId) return toast("Pehle apni team choose karo");
-    if (!key) return toast("Team key likho");
+    if (!teamId) return toast("Choose your team first");
+    if (!key) return toast("Enter the team key");
     if (name) { myName = name; localStorage.setItem("dr_name", name); }
-    if (!await ensureFirebase()) return toast("Net slow hai — dobara try karo");
+    if (!await ensureFirebase()) return toast("Network is slow — try again");
     db.ref("rooms/" + code).once("value").then(snap => {
-      if (!snap.exists()) return toast("Room nahi mila — code check karo");
+      if (!snap.exists()) return toast("Room not found — check the code");
       const val = normalizeRoom(snap.val());
       const t = val.teams[teamId];
       if (!t || String(key).toUpperCase() !== String(t.key || "").toUpperCase())
-        return toast("❌ Team key ghalat hai — admin se sahi key lo");
+        return toast("❌ Wrong team key — get the correct key from the admin");
       spectator = false;
       pendingAutoJoin = { teamId, key };
       attachRoom(code);
-      toast("🏏 " + t.name + " join ho gayi!");
-    }).catch(e => toast("Join nahi hua: " + e.message));
+      toast("🏏 " + t.name + " joined!");
+    }).catch(e => toast("Could not join: " + e.message));
   };
 }
 function renderSoloPick() {
@@ -1414,7 +1421,7 @@ function attachRoom(code) {
   }
   roomRef.on("value", snap => {
     const val = snap.val();
-    if (!val) { toast("Room nahi mila — code check karo"); detachRoom(); renderLanding(); return; }
+    if (!val) { toast("Room not found — check the code"); detachRoom(); renderLanding(); return; }
     const serverVersion = val.version || 0;
     const localSnap = loadLocal(code);
     if (localSnap && localSnap.pending && (localSnap.version || 0) > serverVersion &&
@@ -1446,7 +1453,7 @@ function attachRoom(code) {
         return;
       }
       pendingAutoJoin = null;
-      toast("❌ Link ghalat hai — admin se sahi link lo");
+      toast("❌ Invalid link — get the correct link from the admin");
     }
     if (room.settings.tournamentName)
       localStorage.setItem("dr_tournament_name", room.settings.tournamentName);
@@ -1498,8 +1505,8 @@ function detachRoom() {
   stopLoops();
 }
 async function createRoom() {
-  toast("Connect ho raha hai…");
-  if (!await ensureFirebase()) return toast("Net slow hai — dobara try karo");
+  toast("Connecting…");
+  if (!await ensureFirebase()) return toast("Network is slow — try again");
   const code = String(Math.floor(1000 + Math.random() * 9000));
   const ref = db.ref("rooms/" + code);
   ref.once("value").then(snap => {
@@ -1508,26 +1515,26 @@ async function createRoom() {
       tournamentName: localStorage.getItem("dr_tournament_name") || "" },
       EMPTY_TEAMS, []);
     return ref.set(room).then(() => {
-      toast("Room ban gaya! Code: " + code);
+      toast("Room created! Code: " + code);
       attachRoom(code);
     });
-  }).catch(e => toast("Room create nahi hua: " + e.message));
+  }).catch(e => toast("Could not create room: " + e.message));
 }
 async function joinRoom(code, watch) {
   code = (code || "").trim();
   const om = sessionStorage.getItem("dr_owner_mode") || "";
   if (!watch && om.startsWith(code + ":")) ownerMode = true;
-  if (!code) return toast("Room code likho");
-  if (!firebaseReady()) return toast("Multiplayer setup pending hai");
-  toast("Connect ho raha hai…");
-  if (!await ensureFirebase()) return toast("Net slow hai — dobara try karo");
+  if (!code) return toast("Enter the room code");
+  if (!firebaseReady()) return toast("Multiplayer setup is pending");
+  toast("Connecting…");
+  if (!await ensureFirebase()) return toast("Network is slow — try again");
   db.ref("rooms/" + code).once("value").then(snap => {
-    if (!snap.exists()) return toast("Room nahi mila — code check karo");
+    if (!snap.exists()) return toast("Room not found — check the code");
     spectator = !!watch; watchMode = !!watch;
     if (watch) { ownerMode = false; pendingAutoJoin = null; }
     attachRoom(code);
-    toast(watch ? "👀 Live drafting dekh rahe ho" : "Room join ho gaya");
-  }).catch(e => toast("Join nahi hua: " + e.message));
+    toast(watch ? "👀 Watching live drafting" : "Joined the room");
+  }).catch(e => toast("Could not join: " + e.message));
 }
 function onPickClick(teamId) {
   if (spectator) return;
@@ -1556,8 +1563,8 @@ function pickSeat(teamId) {
     return t;
   }, (err, committed, snap) => {
     if (snap && snap.val() && snap.val().ownerId !== clientId)
-      toast("Ye team pehle se li hui hai");
-    else { spectator = false; toast("Team mil gayi!"); }
+      toast("This team is already taken");
+    else { spectator = false; toast("Team claimed!"); }
   });
 }
 function leaveRoom() {
@@ -1568,7 +1575,7 @@ function leaveRoom() {
 function hostStart() {
   if (!isHost || room.status !== "lobby") return;
   if (teamList().length < 2) return toast("Pehle ➕ New team add karo se kam az kam 2 teams banao");
-  if (!playerList().length) return toast("Players add karo pehle");
+  if (!playerList().length) return toast("Add players first");
   if (room.settings.mode === "pick") {
     const seqCheck = buildPickSeq();
     const seenLabels = {};
@@ -1598,7 +1605,7 @@ function wizardHeaderHtml() {
 function shareStepHtml() {
   const watch = location.origin + location.pathname.replace(/admin\.html$/, "") + "?room=" + roomCode + "&watch=1";
   return `<div class="card">
-    <h3 style="margin-top:0">📲 Owners ko un ka link bhejo</h3>
+    <h3 style="margin-top:0">📲 Send owners their link</h3>
     <p class="sub small">Har team ka apna link hai — <b>link hi us ki key hai</b>.
     Owner link kholega, apni team ka naam likh kar verify karega, phir us ki drafting
     screen khul jayegi.</p>
@@ -1606,14 +1613,14 @@ function shareStepHtml() {
       <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
       <div class="grow"><div class="tname">${esc(t.name)}</div>
       <div class="owner">${t.ownerId ? "✅ " + esc(t.ownerName || "Owner join kar chuka") :
-        "⏳ Owner ka intezar"}</div></div>
-      <button class="minibtn" data-shareteam="${t.id}">📲 Owner ko link bhejo</button>
+        "⏳ Waiting for owner"}</div></div>
+      <button class="minibtn" data-shareteam="${t.id}">📲 Send owner link</button>
     </div>`).join("")}
     <h3 class="mt">🔴 Audience — Watch Live link</h3>
     <div class="sharerow">
       <div class="grow"><div class="tname">Watch Live</div>
       <div class="owner">Audience sirf dekhegi, koi button active nahi hoga</div></div>
-      <button class="minibtn" id="shareWatchBtn2">📲 Watch link bhejo</button>
+      <button class="minibtn" id="shareWatchBtn2">📲 Send watch link</button>
     </div>
     <button class="btn btn-white mt" id="wizardBackBtn">← Details par wapas</button>
     <button class="btn btn-green" id="wizardStartBtn" style="font-size:17px;padding:16px">
@@ -1632,20 +1639,19 @@ function renderVerifyTeam(t) {
     <div class="card" style="text-align:center">
       <div class="badge" style="background:${t.color};margin:0 auto 10px">${initials(t.name)}</div>
       <h3>🔐 Verification</h3>
-      <p class="sub">Apni <b>team ka naam</b> likho — yehi tumhara password hai.
-      Sahi naam par tumhari drafting screen khul jayegi.</p>
-      <input type="text" id="verifyTeamName" placeholder="Team ka naam likho"
+      <p class="sub">Type your <b>team name</b> — that is your password. The correct name opens your drafting screen.</p>
+      <input type="text" id="verifyTeamName" placeholder="Enter the team name"
         class="mt" autocomplete="off" style="text-align:center;font-weight:800">
-      <input type="text" id="verifyOwnerName" placeholder="Tumhara naam"
+      <input type="text" id="verifyOwnerName" placeholder="Your name"
         class="mt" autocomplete="off" style="text-align:center">
       <button class="btn btn-green mt" id="verifyBtn" style="font-size:16px;padding:15px">
-        ✅ Verify karo — drafting screen kholo</button>
+        ✅ Verify — open drafting screen</button>
     </div>`;
   $("#verifyBtn").onclick = () => {
     const entered = $("#verifyTeamName").value.trim().toLowerCase().replace(/\s+/g, " ");
     const actual = String(t.name || "").trim().toLowerCase().replace(/\s+/g, " ");
     if (entered !== actual)
-      return toast("❌ Team ka naam ghalat hai — sahi naam likho");
+      return toast("❌ Team name ghalat hai — sahi naam likho");
     const ownerName = $("#verifyOwnerName").value.trim();
     if (ownerName) { myName = ownerName; localStorage.setItem("dr_name", myName); }
     spectator = false;
@@ -1658,16 +1664,15 @@ function renderVerifyTeam(t) {
 }
 function teamsSquadsHtml() {
   const s = room.settings;
-  return `<div class="card"><h3>🛡️ Saari teams — squads</h3>
+  return `<div class="card"><h3>🛡️ All teams — squads</h3>
     ${teamList().map(t => `
       <div class="seatrow" style="border:none;padding-bottom:2px">
         <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
         <div class="grow"><div class="tname">${esc(t.name)}</div>
-        <div class="owner">${t.isAI ? "🤖 AI Owner" : esc(t.ownerName || "Owner ka intezar")}</div></div>
+        <div class="owner">${t.isAI ? "🤖 AI Owner" : esc(t.ownerName || "Waiting for owner")}</div></div>
         <b>${squadCount(t)}/${s.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
       </div>
-      ${squadChipsHtml(t)}
-      <details><summary style="cursor:pointer" class="sub small">👀 ${esc(t.name)} ka poora squad dekho</summary>
+      <details><summary style="cursor:pointer" class="sub small">👀 View ${esc(t.name)} squad</summary>
       ${squadHtml(t)}</details>`).join("")}
   </div>`;
 }
@@ -1697,47 +1702,44 @@ function renderLobby() {
       <div class="badge" style="background:${myTeam.color};margin:0 auto 10px">${initials(myTeam.name)}</div>
       <h3 style="margin:0">${esc(myTeam.name)}</h3>
       <p class="sub small">${esc(myTeam.ownerName || "")}</p>
-      <p class="sub mt">⏳ Drafting start hone ka wait karo — admin start karega
-      to drafting yahin live chalegi. Tab tak neeche players list dekh sakte ho.</p>
+      <p class="sub mt">⏳ Waiting for drafting to start — it will run live right here. Meanwhile, browse the player list below.</p>
     </div>` : ""}
     ${!isHost && !myTeam && !spectator ? `<div class="card" style="text-align:center">
-      <h3>⏳ Drafting ka intezar hai</h3>
-      <p class="sub small">Owner apne share link se join karega.
-      Audience front page se Watch Live kholegi.</p>
+      <h3>⏳ Waiting for drafting</h3>
+      <p class="sub small">Owners join from their share link. The audience opens Watch Live from the front page.</p>
       <button class="btn btn-white mt" id="leaveBtn">← Front page</button>
     </div>` : ""}
     ${myTeamId && !isHost ? `<div class="card">
-      <h3 style="margin-top:0">✏️ Apna naam aur team ka naam likho</h3>
-      <label class="fld">Tumhara naam</label>
-      <input type="text" id="ownerNameInput" placeholder="Apna naam" maxlength="24"
+      <h3 style="margin-top:0">✏️ Your name and team name</h3>
+      <label class="fld">Your name</label>
+      <input type="text" id="ownerNameInput" placeholder="Your name" maxlength="24"
         value="${esc((room.teams[myTeamId] || {}).ownerName === "Owner" ? "" :
           (room.teams[myTeamId] || {}).ownerName || myName)}">
-      <label class="fld">Team ka naam</label>
-      <input type="text" id="ownerTeamNameInput" placeholder="Team ka naam" maxlength="32"
+      <label class="fld">Team name</label>
+      <input type="text" id="ownerTeamNameInput" placeholder="Team name" maxlength="32"
         value="${esc((room.teams[myTeamId] || {}).name || "")}">
-      <button class="btn btn-green mt" id="saveOwnerNames">Save karo</button>
-      <p class="sub small mt">⏳ Naam save karke <b>drafting start hone ka wait karo</b> —
-      admin start karega to drafting yahin live chalegi, page band mat karna.</p>
+      <button class="btn btn-green mt" id="saveOwnerNames">Save</button>
+      <p class="sub small mt">⏳ Save your name and <b>wait for drafting to start</b> — it runs live here, keep this page open.</p>
     </div>` : ""}
     ${isHost && !playerList().length ? `<div class="banner-warn" style="border-radius:14px;padding:14px;margin-bottom:14px">
-      👥 <b>Room khali hai — sab tum add karo ge.</b> Sirf ek team hai, <b>➕ New team add karo</b> se baqi teams banao aur naam likho,
-      aur <b>Players</b> section se apni list paste karke import karo (ya ek ek karke add karo).
-      Chaho to wahan se PSL default pool bhi laga sakte ho.</div>` : ""}
+      👥 <b>The room is empty — you add everything.</b> There is one team; use <b>➕ Add team</b> for the rest and set names,
+      and import your list from the <b>Players</b> section (or add one by one).
+      You can also apply the PSL default pool there.</div>` : ""}
     ${spectator ? `<div class="card" style="text-align:center">
       <div style="font-size:30px">🔴</div>
-      <h3>Tum live drafting dekh rahe ho</h3>
-      <p class="sub small">Drafting start hote hi har team ki bari ka animated banner,
-      pick par firework aur "Picked by" yahin aayega. Neeche teams, squads aur
+      <h3>You are watching live drafting</h3>
+      <p class="sub small">Once drafting starts, the animated turn banner,
+      fireworks and "Picked by" appear here. Teams, squads and lists are below.
       </p></div>` : ""}
     ${spectator ? teamsSquadsHtml() + countersHtml() + allPlayersHtml() +
-      pickHistoryHtml() + activityHtml() : ""}
+      pickHistoryHtml() : ""}
     ${myTeamId && !isHost ? allPlayersHtml() : ""}
     ${isHost ? wizardHeaderHtml() : ""}
     ${isHost && adminWizardStep === 2 ? shareStepHtml() : ""}
     ${isHost && adminWizardStep === 1 ? hostSetupHtml() : ""}
     ${isHost && adminWizardStep === 1 ? `<button class="btn btn-green"
       id="wizardNextBtn" style="font-size:17px;padding:16px">
-      💾 Sab save karo — owners ke links par jao ➜</button>` : ""}`;
+      💾 Save all — go to owner links ➜</button>` : ""}`;
   bindAllPlayersSearch();
   app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => onPickClick(b.dataset.pick));
   const ck = $("#confirmKey");
@@ -1746,7 +1748,7 @@ function renderLobby() {
     const entered = ($("#teamKeyInput").value || "").trim().toUpperCase();
     if (t && entered === String(t.key || "").toUpperCase()) {
       const id = pendingKeyTeamId; pendingKeyTeamId = null; pickSeat(id);
-    } else toast("❌ Key ghalat hai — admin se sahi key lo");
+    } else toast("❌ Wrong key — get the correct key from the admin");
   };
   const xk = $("#cancelKey");
   if (xk) xk.onclick = () => { pendingKeyTeamId = null; renderLobby(); };
@@ -1755,19 +1757,19 @@ function renderLobby() {
   if (son) son.onclick = () => {
     const ownerName = $("#ownerNameInput").value.trim();
     const teamName = $("#ownerTeamNameInput").value.trim();
-    if (!ownerName) return toast("Apna naam likho");
-    if (!teamName) return toast("Team ka naam likho");
+    if (!ownerName) return toast("Enter your name");
+    if (!teamName) return toast("Enter the team name");
     myName = ownerName; localStorage.setItem("dr_name", myName);
     roomRef.child("teams/" + myTeamId).update({ name: teamName, ownerName });
-    toast("✅ Save ho gaya — drafting start hone ka wait karo");
+    toast("✅ Saved — wait for drafting to start");
   };
   const alb = $("#adminLoginBtn");
   if (alb) alb.onclick = () => {
     const entered = ($("#adminKeyInput").value || "").trim().toUpperCase();
     if (entered && entered === String(room.adminKey || "").toUpperCase()) {
       roomRef.child("hostId").set(clientId);
-      toast("👑 Tum admin ban gaye ho");
-    } else toast("❌ Admin key ghalat hai");
+      toast("👑 You are now the admin");
+    } else toast("❌ Wrong admin key");
   };
   const sb = $("#startBtn"); if (sb) sb.onclick = hostStart;
   const lat = $("#lobbyAddTeam"); if (lat) lat.onclick = adminAddTeam;
@@ -1823,7 +1825,7 @@ function renderLobby() {
       saveBtns.forEach(sel => { const b = $(sel); if (b) b.click(); });
       commitAll(); saveLocal();
       adminWizardStep = 2; renderLobby();
-      toast("✅ Sab save ho gaya — ab owners ko links bhejo");
+      toast("✅ All saved — now send owners their links");
       window.scrollTo(0, 0);
     };
     const wb = $("#wizardBackBtn");
@@ -1886,7 +1888,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     </select>
     <label class="chk"><input type="checkbox" id="setUnsold" ${s.unsoldRound ? "checked" : ""}>
       Unsold players ka Round 2 ho</label>
-    <button class="btn btn-dark mt" id="saveSettings">Settings save karo</button>
+    <button class="btn btn-dark mt" id="saveSettings">Save settings</button>
   </details>
   <details class="card">
     <summary>🎯 Rounds aur picks — Platinum / Diamond / Gold / Silver / Emerging</summary>
@@ -1904,8 +1906,8 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
       </div>
       <button class="minibtn red" data-rounddel="${i}">🗑️ Round ${i + 1} hatao</button>`).join("")}
     <div class="btnrow mt">
-      <button class="btn btn-dark" id="addRoundBtn">➕ New round add karo</button>
-      <button class="btn btn-green" id="saveRoundsBtn">Rounds save karo</button>
+      <button class="btn btn-dark" id="addRoundBtn">➕ Add new round</button>
+      <button class="btn btn-green" id="saveRoundsBtn">Save rounds</button>
     </div>
     <p class="sub small">Total squad size: <b>${planSquadSize()} players</b> per team
     (${draftPlan().map(r => esc(r.category) + " ×" + r.picks).join(" → ")})</p>
@@ -1933,27 +1935,27 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
       }).join("");
     })()}
     <div class="btnrow mt">
-      <button class="btn btn-green" id="savePickOrderBtn">Pick order save karo</button>
+      <button class="btn btn-green" id="savePickOrderBtn">Save pick order</button>
       <button class="btn btn-white" id="resetPickOrderBtn">Default order (1,2,3 → 3,2,1 → 2,3,1)</button>
     </div>
   </details>
   <details class="card">
     <summary>🛡️ Teams ke naam (${teamList().length})
-      <button class="minibtn" id="setupAddTeam" title="Team add karo"
+      <button class="minibtn" id="setupAddTeam" title="Add team"
         style="float:right;font-size:18px;padding:2px 12px">+</button></summary>
     ${teamList().map(t => `
       <div class="grid2">
-        <div><label class="fld">Team ka naam</label>
+        <div><label class="fld">Team name</label>
           <input type="text" data-teamname="${t.id}" value="${esc(t.name)}" maxlength="32"></div>
         <div><label class="fld">Owner ka naam</label>
-          <input type="text" data-teamowner="${t.id}" value="${esc(t.ownerName || "")}" maxlength="32" placeholder="Owner ka naam"></div>
+          <input type="text" data-teamowner="${t.id}" value="${esc(t.ownerName || "")}" maxlength="32" placeholder="Owner name"></div>
       </div>
       ${teamList().length > 2 ? `<button class="minibtn red mb" data-deleteteam="${t.id}">
         🗑️ ${esc(t.name)} delete karo</button>` : ""}`).join("")}
-    <button class="btn btn-dark mt" id="saveTeams">Team names save karo</button>
+    <button class="btn btn-dark mt" id="saveTeams">Save team names</button>
     <div class="btnrow">
       <button class="btn btn-dark" id="csvImportTeamsBtn">📥 CSV file se import</button>
-      <button class="btn btn-white" id="csvExportTeamsBtn">📤 Teams CSV export</button>
+      <button class="btn btn-white" id="csvExportTeamsBtn">📤 Export teams CSV</button>
     </div>
     <input type="file" id="csvTeamsFile" accept=".csv,text/csv" style="display:none">
     <p class="sub small">CSV format: <b>Team,Owner</b> — har line ek team, order ke hisab se naam lag jayenge.</p>
@@ -1963,7 +1965,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     <p class="sub small mb">Apni league ke players dalne ke liye neeche list paste karo —
     har line mein ek player. Format: <b>Name, Category, Role, Base</b>
     (Category/Role optional). Misal: <i>Ali Raza, Gold, AR</i></p>
-    <textarea id="importBox" rows="5" placeholder="Player ka naam har line mein…"></textarea>
+    <textarea id="importBox" rows="5" placeholder="One player name per line…"></textarea>
     <div class="btnrow mt">
       <button class="btn btn-green" id="importBtn">Import players</button>
       <button class="btn btn-white" id="resetPlayers">PSL default pool lagao (70)</button>
@@ -1974,7 +1976,7 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
     </div>
     <input type="file" id="csvPlayersFile" accept=".csv,text/csv" style="display:none">
     <p class="sub small">CSV format: <b>Name,Category,Role,Local,Base</b> — pehli line header ho to khud skip ho jayegi.</p>
-    <button class="btn btn-red" id="clearPlayers">Saare players hatao</button>
+    <button class="btn btn-red" id="clearPlayers">Remove all players</button>
     <label class="fld">Ek player add karo</label>
     <div class="grid2">
       <input type="text" id="npName" placeholder="Naam">
@@ -1985,15 +1987,15 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
         <option>AR</option><option>WK</option></select>
     </div>
     <label class="chk"><input type="checkbox" id="npLocal" checked> Local player (overseas nahi)</label>
-    <button class="btn btn-dark" id="addPlayer">${editingPlayerId ? "✏️ Player save karo" : "Player add karo"}</button>
-    ${editingPlayerId ? `<button class="btn btn-white" id="cancelEditPlayer">Edit cancel karo</button>` : ""}
+    <button class="btn btn-dark" id="addPlayer">${editingPlayerId ? "✏️ Save player" : "Add player"}</button>
+    ${editingPlayerId ? `<button class="btn btn-white" id="cancelEditPlayer">Cancel edit</button>` : ""}
     <label class="fld">Current pool</label>
     <div class="plist">
       ${playerList().map(p => `
         <div class="prow"><div class="grow"><b>${esc(p.name)}</b>
           <span class="muted small">· ${esc(p.category)} · ${esc(p.role)} · ${p.local ? "Local" : "Intl"}${s.mode === "auction" ? ` · Base ${fmt(p.base, s.currency)}` : ""}</span></div>
-          <button class="minibtn" data-editplayer="${p.id}" title="Edit karo">✏️</button>
-          <button class="delbtn" data-del="${p.id}" title="Delete karo">✕</button></div>`).join("")}
+          <button class="minibtn" data-editplayer="${p.id}" title="Edit">✏️</button>
+          <button class="delbtn" data-del="${p.id}" title="Delete">✕</button></div>`).join("")}
     </div>
   </details>`;
 }
@@ -2026,7 +2028,7 @@ function bindHostSetup() {
     s.venue = $("#setVenue") ? $("#setVenue").value.trim() : (s.venue || "");
     localStorage.setItem("dr_tournament_name", s.tournamentName);
     teamList().forEach(t => { t.purseLeft = s.purse; });
-    push(); toast("Settings save ho gayin");
+    push(); toast("Settings saved");
   };
   const readRounds = () => {
     const rounds = [];
@@ -2041,9 +2043,9 @@ function bindHostSetup() {
   };
   $("#saveRoundsBtn").onclick = () => {
     const rounds = readRounds();
-    if (!rounds.length) return toast("Kam az kam ek round rakho");
+    if (!rounds.length) return toast("Keep at least one round");
     room.settings.draftRounds = rounds;
-    push(); toast("🎯 Rounds save ho gaye: " +
+    push(); toast("🎯 Rounds saved: " +
       rounds.map(r => r.category + " ×" + r.picks).join(" → "));
   };
   $("#addRoundBtn").onclick = () => {
@@ -2055,9 +2057,9 @@ function bindHostSetup() {
   app.querySelectorAll("[data-rounddel]").forEach(b => b.onclick = () => {
     const rounds = readRounds();
     rounds.splice(+b.dataset.rounddel, 1);
-    if (!rounds.length) return toast("Kam az kam ek round rakho");
+    if (!rounds.length) return toast("Keep at least one round");
     room.settings.draftRounds = rounds;
-    push(); toast("Round hata diya");
+    push(); toast("Round removed");
   });
   $("#savePickOrderBtn").onclick = () => {
     const order = [];
@@ -2065,7 +2067,7 @@ function bindHostSetup() {
       order[+sel.dataset.pickorder] = sel.value;
     });
     room.settings.pickOrder = order;
-    push(); toast("🎯 Pick order save ho gaya");
+    push(); toast("🎯 Pick order saved");
   };
   $("#resetPickOrderBtn").onclick = () => {
     room.settings.pickOrder = [];
@@ -2080,11 +2082,11 @@ function bindHostSetup() {
       const t = room.teams[inp.dataset.teamowner];
       if (t) t.ownerName = inp.value.trim();
     });
-    push(); toast("Team names save ho gaye");
+    push(); toast("Team names saved");
   };
   $("#importBtn").onclick = () => {
     const lines = $("#importBox").value.split("\n").map(x => x.trim()).filter(Boolean);
-    if (!lines.length) return toast("Pehle players ki list paste karo");
+    if (!lines.length) return toast("Paste the player list first");
     const added = playersFromRows(lines.map(l => l.split(",")));
     added.forEach(pl => { room.players[pl.id] = pl; });
     push(); toast(added.length + " players add ho gaye");
@@ -2092,7 +2094,7 @@ function bindHostSetup() {
   $("#csvImportPlayersBtn").onclick = () => $("#csvPlayersFile").click();
   $("#csvPlayersFile").onchange = e => readCsvFile(e.target, text => {
     const added = playersFromRows(parseCsvRows(text));
-    if (!added.length) return toast("CSV mein players nahi mile");
+    if (!added.length) return toast("No players found in CSV");
     added.forEach(pl => { room.players[pl.id] = pl; });
     push(); toast("📥 CSV se " + added.length + " players add ho gaye");
   });
@@ -2101,7 +2103,7 @@ function bindHostSetup() {
   $("#csvTeamsFile").onchange = e => readCsvFile(e.target, text => {
     const rows = parseCsvRows(text)
       .filter(r => r[0] && !/^(team|name|team name)$/i.test(String(r[0]).trim()));
-    if (!rows.length) return toast("CSV mein teams nahi milin");
+    if (!rows.length) return toast("No teams found in CSV");
     let teams = teamList();
     rows.slice(0, 16).forEach((r, i) => {
       if (!teams[i]) {
@@ -2122,15 +2124,15 @@ function bindHostSetup() {
   $("#csvExportTeamsBtn").onclick = exportTeamsCsv;
   $("#resetPlayers").onclick = () => {
     room.players = freshRoom(room.settings, DEFAULT_TEAMS, DEFAULT_PLAYERS).players;
-    push(); toast("Default player pool lag gaya");
+    push(); toast("Default player pool applied");
   };
   $("#clearPlayers").onclick = () => {
     if (!confirm("⚠️ Saare players hata dun? Ye wapas nahi aayenge.")) return;
-    room.players = {}; push(); toast("Players hata diye");
+    room.players = {}; push(); toast("Players removed");
   };
   $("#addPlayer").onclick = () => {
     const name = $("#npName").value.trim();
-    if (!name) return toast("Player ka naam likho");
+    if (!name) return toast("Enter the player name");
     const fields = { name, category: $("#npCat").value.trim() || "Custom",
       role: $("#npRole").value, local: $("#npLocal").checked,
       base: parseFloat($("#npBase").value) || 0.5 };
@@ -2158,7 +2160,7 @@ function bindHostSetup() {
     $("#npRole").value = pl.role;
     $("#npLocal").checked = !!pl.local;
     $("#npName").focus();
-    toast("✏️ " + pl.name + " edit ho raha hai — badal kar Save karo");
+    toast("✏️ " + pl.name + " edit ho raha hai — badal kar Save");
   });
   app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
     delete room.players[b.dataset.del]; push();
@@ -2252,7 +2254,7 @@ function copyText(text, msg) {
 function fallbackCopy(text, msg) {
   const ta = document.createElement("textarea");
   ta.value = text; document.body.appendChild(ta); ta.select();
-  try { document.execCommand("copy"); toast(msg); } catch (e) { toast("Copy nahi hua"); }
+  try { document.execCommand("copy"); toast(msg); } catch (e) { toast("Copy failed"); }
   ta.remove();
 }
 
@@ -2291,23 +2293,23 @@ function countersHtml() {
   const avail = {};
   playerList().filter(pl => pl.status === "pending")
     .forEach(pl => { avail[pl.category] = (avail[pl.category] || 0) + 1; });
-  return `<div class="card"><h3>🧮 Squad counter</h3>
+  return `<div class="card"><h3>🧮 Squad sizes</h3>
     <div class="countchips">${teamList().map(t =>
       `<span class="pill" style="background:${t.color};color:#fff">
         ${esc(t.name)} ${squadCount(t)}/${size}</span>`).join("")}</div>
-    <h3 class="mt">📦 Available players</h3>
+    <h3 class="mt">📦 Players remaining</h3>
     <div class="countchips">${Object.entries(avail).map(([k, v]) =>
-      `<span class="pill pill-gold">${esc(k)}: ${v} baqi</span>`).join("") ||
-      `<span class="sub small">Koi player baqi nahi</span>`}</div></div>`;
+      `<span class="pill pill-gold">${esc(k)}: ${v} left</span>`).join("") ||
+      `<span class="sub small">No players left</span>`}</div></div>`;
 }
 function pickHistoryHtml() {
   const hist = (room.pickHistory || []).slice().reverse();
   if (!hist.length) return "";
-  return `<div class="card"><h3>🧾 Pick history (${hist.length})</h3>
+  return `<details class="card"><summary>🧾 Pick history (${hist.length})</summary>
     <div class="logfeed">${hist.map(h =>
       `<div class="item"><b>Pick #${h.n}</b> · ${esc(h.round)} ·
        <b>${esc(h.playerName)}</b> → ${esc(h.teamName)} ·
-       ${room.settings.mode === "auction" ? fmt(h.price, room.settings.currency) : ""}</div>`).join("")}</div></div>`;
+       ${room.settings.mode === "auction" ? fmt(h.price, room.settings.currency) : ""}</div>`).join("")}</div></details>`;
 }
 function audienceToolsHtml() {
   if (spectator) return "";
@@ -2423,14 +2425,14 @@ function allPlayersHtml() {
     const rb = order.findIndex(c => b.toLowerCase().startsWith(c.toLowerCase()));
     return (ra < 0 ? 9 : ra) - (rb < 0 ? 9 : rb) || a.localeCompare(b);
   });
-  return `<div class="card"><h3>📋 Saare players (${playerList().length})</h3>
+  return `<details class="card"><summary>📋 All players (${playerList().length})</summary>
     ${spectator ? "" : `<div class="hideclean">
-    <input type="text" id="allSearch" placeholder="🔍 Player search karo…" class="mb">
+    <input type="text" id="allSearch" placeholder="🔍 Search player…" class="mb">
     <div class="hostbar mb">
-      <button data-allfilter="all">Sab players</button>
+      <button data-allfilter="all">All players</button>
       <button data-allfilter="available">Available</button>
       <button data-allfilter="picked">Picked</button>
-      ${myTeamId ? `<button data-allfilter="mine">⭐ Meri picks</button>` : ""}
+      ${myTeamId ? `<button data-allfilter="mine">⭐ My picks</button>` : ""}
     </div></div>`}
     <div class="plist" style="max-height:520px">
     ${cats.map(cat => `<h4 class="mt">${esc(cat)} (${groups[cat].length})</h4>` +
@@ -2451,7 +2453,7 @@ function allPlayersHtml() {
           </div>
         </div>`;
       }).join("")).join("")}
-    </div></div>`;
+    </div></details>`;
 }
 function bindAllPlayersSearch() {
   app.querySelectorAll("[data-allfilter]").forEach(b => b.onclick = () => {
@@ -2474,7 +2476,7 @@ function bindAllPlayersSearch() {
 function squadChipsHtml(team) {
   const s = room.settings;
   const ids = Object.keys(team.squad || {});
-  if (!ids.length) return `<div class="squadchips"><span class="sub small">Abhi koi player nahi</span></div>`;
+  if (!ids.length) return `<div class="squadchips"><span class="sub small">No players yet</span></div>`;
   return `<div class="squadchips">${ids
     .map(id => ({ p: room.players[id], price: team.squad[id] }))
     .filter(x => x.p)
@@ -2516,15 +2518,15 @@ function renderPickDraft() {
       const wsec = Math.max(0, Math.ceil(((a.waitEndsAt || 0) - nowMs()) / 1000));
       return `<div class="card" style="text-align:center">
       <div style="font-size:34px">⏳</div>
-      <h3>Pick ho gayi! ${nt ? "Agli bari: " + esc(nt.name) : ""}</h3>
-      <p class="sub" id="waitText">⏳ Next pick ${wsec} sec mein khud start hogi…</p>
-      <p class="sub small">Tab tak squads aur baqi players neeche dekh sakte ho.</p>
+      <h3>Pick done! ${nt ? "Next turn: " + esc(nt.name) : ""}</h3>
+      <p class="sub" id="waitText">⏳ Next pick starts in ${wsec} sec…</p>
+      <p class="sub small">Meanwhile, check squads and remaining players below.</p>
       ${isHost ? `<button class="btn btn-green mt" id="nextPickBtn" style="font-size:17px;padding:16px">
-        ⏩ Wait khatam karo — next pick abhi start karo</button>` : ""}
+        ⏩ Skip wait — start next pick now</button>` : ""}
     </div>`; })() : ""}
     ${turnTeam ? `<div class="turnbanner ${turnChanged ? "animate" : ""}"
         style="background:linear-gradient(145deg, ${turnTeam.color}, var(--green-deep))">
-        <div class="tsub">${myTurn ? "🎯 TUMHARI PICK HAI" : "🎯 AB PICK KI BARI"}</div>
+        <div class="tsub">${myTurn ? "🎯 YOUR PICK" : "🎯 NOW PICKING"}</div>
         <div class="tname-big">${esc(turnTeam.name)}</div>
         <div class="tsub">${esc(curCat)} round · ${esc(turnTeam.ownerName || (turnTeam.isAI ? "AI Owner" : ""))}</div>
       </div>` : ""}
@@ -2532,11 +2534,11 @@ function renderPickDraft() {
     <div class="card">
       <div class="meta">${catPill(curCat)} Round · Pick ${(a.pickIndex || 0) + 1}/${totalPicks()}
         ${room.status === "paused" ? " · ⏸️ Paused" : ""}</div>
-      ${turnTeam ? `<div class="pname">${myTurn ? "🎯 Tumhari pick hai!" :
-        "🎯 " + esc(turnTeam.name) + " ki pick hai"}</div>
+      ${turnTeam ? `<div class="pname">${myTurn ? "🎯 Your pick!" :
+        "🎯 " + esc(turnTeam.name) + " is picking"}</div>
       <div class="leading"><span class="dot" style="background:${turnTeam.color}"></span>
-        ${myTurn ? "Is round mein sirf neeche wale " + esc(curCat) + " players mein se pick hogi."
-          : esc(turnTeam.ownerName || (turnTeam.isAI ? "AI Owner" : "")) + " player choose kar raha hai…"}</div>`
+        ${myTurn ? "In this round you can only pick from the " + esc(curCat) + " players below."
+          : esc(turnTeam.ownerName || (turnTeam.isAI ? "AI Owner" : "")) + " is choosing a player…"}</div>`
       : `<div class="pname">🎯 Pick Draft</div>`}
       <div class="timerwrap"><div class="timerbar" id="timerBar" style="width:100%"></div></div>
       <div class="sub small" id="timerText" style="text-align:center;margin-top:4px"></div>
@@ -2555,8 +2557,8 @@ function renderPickDraft() {
       </div>
       ${squadHtml(myTeam)}
     </div>` : ""}
-    <div class="card"><h3>${esc(curCat)} round ke players (${avail.filter(pl => pl.status === "pending").length} baqi)</h3>
-      ${spectator ? "" : `<input type="text" id="pickSearch" placeholder="🔍 Player search karo…" class="mb">`}
+    <div class="card"><h3>${esc(curCat)} round players (${avail.filter(pl => pl.status === "pending").length} left)</h3>
+      ${spectator ? "" : `<input type="text" id="pickSearch" placeholder="🔍 Search player…" class="mb">`}
       <div class="plist" style="max-height:460px">
       ${avail.map(pl => {
         const picked = pl.status === "sold";
@@ -2565,17 +2567,17 @@ function renderPickDraft() {
         const why = picked ? "" : !myTurn ? "" : !myTeam ? "" :
           squadCount(myTeam) >= planSquadSize() ? "Squad full" :
           !pl.local && myTeam.overseas >= s.overseasMax ? "Overseas full" :
-          myTeam.purseLeft < pl.base ? "Purse kam hai" : "";
+          myTeam.purseLeft < pl.base ? "Not enough purse" : "";
         return `<div class="prow" data-name="${esc(pl.name.toLowerCase())}" ${picked ? 'style="opacity:.65"' : ""}>
           <div class="grow"><b>${esc(pl.name)}</b> ${catPill(pl.category)}
           <span class="muted small">· ${esc(pl.role)} · ${pl.local ? "🇵🇰 Local" : "🌍 Intl"}${s.mode === "auction" ? ` · ${fmt(pl.base, s.currency)}` : ""}${why ? " · " + why : ""}</span>
           ${picked ? `<br><span class="pill pill-emerging">✅ Picked by ${esc(pickedBy)}</span>` : ""}</div>
           ${spectator ? "" : `<button class="pickbtn" data-pickplayer="${pl.id}" ${ok ? "" : "disabled"}>${picked ? "Picked" : "Pick"}</button>`}
         </div>`;
-      }).join("") || `<p class="sub small">Is round mein koi player nahi</p>`}
+      }).join("") || `<p class="sub small">No players in this round</p>`}
       </div>
     </div>
-    <div class="card"><h3>All teams — squads live ban rahe hain</h3>
+    <div class="card"><h3>All teams — live squads</h3>
       ${teamList().map(t => `
         <div class="seatrow" style="border:none;padding-bottom:2px">
           <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
@@ -2592,12 +2594,12 @@ function renderPickDraft() {
     ${countersHtml()}
     ${pickHistoryHtml()}
     <div>${allPlayersHtml()}</div>
-    ${activityHtml()}
-    <div class="card"><h3>Pick log ${spectator ? "" : `<button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button>`}</h3>
+    <details class="card"><summary>🧾 Pick log (${room.log.length})</summary>
+      ${spectator ? "" : `<button class="minibtn" id="exportLogBtn">📤 Export CSV</button>`}
       <div class="logfeed">${room.log.map(l =>
-        `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
+        `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Nothing yet</p>`}
       </div>
-    </div>`;
+    </details>`;
   bindAllPlayersSearch();
   bindAudienceTools();
   const npb = $("#nextPickBtn"); if (npb) npb.onclick = hostNextPick;
@@ -2642,7 +2644,7 @@ function renderAuction() {
     if (a.leadingTeamId === myTeamId) bidReason = "✅ Tum leading ho";
     else if (squadCount(myTeam) >= s.squadMax) bidReason = "Squad full hai (" + s.squadMax + ")";
     else if (!cur.local && myTeam.overseas >= s.overseasMax) bidReason = "Overseas limit full hai";
-    else if (myTeam.purseLeft < next) bidReason = "Purse kam hai is bid ke liye";
+    else if (myTeam.purseLeft < next) bidReason = "Not enough purse is bid ke liye";
   }
   const remainByCat = {};
   playerList().filter(p => p.status === "pending").forEach(p =>
@@ -2693,7 +2695,7 @@ function renderAuction() {
       </div>
       ${squadHtml(myTeam)}
     </div>` : ""}
-    <div class="card"><h3>All teams — squads live ban rahe hain</h3>
+    <div class="card"><h3>All teams — live squads</h3>
       ${teamList().map(t => `
         <div class="seatrow" style="border:none;padding-bottom:2px">
           <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
@@ -2708,7 +2710,6 @@ function renderAuction() {
         .map(([k, v]) => esc(k) + " " + v).join(" · ") || "none"}</p>
     </div>
     ${allPlayersHtml()}
-    ${activityHtml()}
     <div class="card"><h3>Sale log ${spectator ? "" : `<button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button>`}</h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
@@ -2751,25 +2752,25 @@ function adminPanelHtml(context) {
     ${context === "auction" ? `<h3 class="mt">${s.mode === "pick" ? "Pick control" : "Auction control"}</h3>
     ${room.settings.mode === "pick" && a.awaitingNext && room.status === "live" ?
       `<div class="hostbar"><button id="admNextPick" style="background:var(--green);color:#fff;border-color:var(--green)">
-        ⏩ Wait khatam karo — next pick abhi start karo</button></div>` : ""}
+        ⏩ Skip wait — start next pick now</button></div>` : ""}
     <div class="hostbar">
       <button id="pauseBtn">${room.status === "paused" ? "▶️ Resume" : "⏸️ Pause"}</button>
       <button id="skipBtn">${s.mode === "pick" ? "⏭️ Skip pick" : "⏭️ Skip player"}</button>
       <button id="undoBtn" ${room.lastSale ? "" : "disabled"}>${s.mode === "pick" ? "↩️ Undo last pick" : "↩️ Undo last sale"}</button>
-      <button id="admTimerStart">⏱️ Timer start karo</button>
+      <button id="admTimerStart">⏱️ Start timer</button>
       <button id="admTimer">⏱️ +10 sec</button>
       <button id="admTimerReset">🔄 Timer reset</button>
       <button id="endBtn">🏁 End drafting</button>
     </div>` : ""}
-    <h3 class="mt">Teams handle karo</h3>
+    <h3 class="mt">Manage teams</h3>
     ${mode === "room" && context === "lobby" ? `<div class="hostbar">
-      <button id="admAddTeam">➕ Team add karo (abhi ${teams.length} hain)</button>
+      <button id="admAddTeam">➕ Add team (currently ${teams.length}</button>
     </div>
-    <p class="sub small">Teams 2 se 16 tak ho sakti hain. Khali team ke samne 🗑️ se hata sakte ho. Pehle teams ki tadaad final kar lo, phir naam likho.</p>` : ""}
-    ${mode === "room" ? `<p class="sub small">🔑 Har team ki apni key hai — owner ko us ki team ki key bhejo, wohi key daal kar wo apni team join karega.</p>
-    <div class="hostbar"><button id="admCopyAllKeys">📋 Sab teams ki keys copy karo (WhatsApp ke liye)</button>
-      <button id="admExportTeams">📤 Teams CSV export</button></div>`
-      : `<div class="hostbar"><button id="admExportTeams">📤 Teams CSV export</button></div>`}
+    <p class="sub small">2 to 16 teams. Remove an empty team with 🗑️. Finalize the team count first, then set names.</p>` : ""}
+    ${mode === "room" ? `<p class="sub small">🔑 Each team has its own key — send the owner their team key to join.</p>
+    <div class="hostbar"><button id="admCopyAllKeys">📋 Copy all team keys (for WhatsApp)</button>
+      <button id="admExportTeams">📤 Export teams CSV</button></div>`
+      : `<div class="hostbar"><button id="admExportTeams">📤 Export teams CSV</button></div>`}
     ${teams.map(t => `<div class="admteam">
       <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
       <div class="grow"><div class="tname">${esc(t.name)} ${t.id === myTeamId ? "✅" : ""}</div>
@@ -2779,8 +2780,8 @@ function adminPanelHtml(context) {
           : `· Squad ${squadCount(t)}/${planSquadSize()}`}
         </div></div>
       ${mode === "room" ? `<button class="minibtn" data-shareteam="${t.id}"
-        title="Owner ko us ka link WhatsApp par bhejo">📲 Owner ko link bhejo</button>` : ""}
-      ${mode === "room" && t.ownerId && t.id !== myTeamId ? `<button class="minibtn red" data-kick="${t.id}">Seat khali karo</button>` : ""}
+        title="Send the owner their link on WhatsApp">📲 Send owner link</button>` : ""}
+      ${mode === "room" && t.ownerId && t.id !== myTeamId ? `<button class="minibtn red" data-kick="${t.id}">Clear seat</button>` : ""}
       ${mode === "room" && context === "lobby" && !t.ownerId && teams.length > 2 ? `<button class="minibtn red" data-removeteam="${t.id}" title="Team hatao">🗑️</button>` : ""}
     </div>`).join("")}
     <h3 class="mt">Rounds</h3>
@@ -2789,13 +2790,13 @@ function adminPanelHtml(context) {
       : `<p class="sub small">Abhi <b>Round ${a.round || 1}</b> chal raha hai.
       Unsold Round 2: <b>${s.unsoldRound ? "ON" : "OFF"}</b></p>
     <div class="hostbar">
-      <button id="admRound2Toggle">${s.unsoldRound ? "Round 2 OFF karo" : "Round 2 ON karo"}</button>
+      <button id="admRound2Toggle">${s.unsoldRound ? "Turn Round 2 OFF" : "Turn Round 2 ON"}</button>
       ${context === "auction" ? `<button id="admUnsoldBack" ${unsold.length ? "" : "disabled"}>🔁 Unsold wapas lao (${unsold.length})</button>
-      <button id="admEndRound">⏭️ Round khatam karo</button>` : ""}
+      <button id="admEndRound">⏭️ End round</button>` : ""}
     </div>`}
     ${room.settings.mode === "pick" ? pickTurnsHtml() : pickOrderHtml()}
-    ${mode === "room" && context === "lobby" ? `<button class="btn btn-red mt" id="admDeleteRoom">🗑️ Room delete karo</button>` : ""}
-    <button class="btn btn-red mt" id="admReset">♻️ Drafting reset karo (sab saaf)</button>
+    ${mode === "room" && context === "lobby" ? `<button class="btn btn-red mt" id="admDeleteRoom">🗑️ Delete room</button>` : ""}
+    <button class="btn btn-red mt" id="admReset">♻️ Reset drafting (clear all)</button>
   </div>`;
 }
 function pickTurnsHtml() {
@@ -2805,7 +2806,7 @@ function pickTurnsHtml() {
   if (!upcoming.length) return "";
   return `<details class="mt"><summary style="cursor:pointer;font-weight:800">
     🎯 Agli picks ka order (${upcoming.length}) — edit karo</summary>
-    <div class="hostbar mt"><button id="admShuffleTurns">🔀 Baqi picks shuffle karo</button></div>
+    <div class="hostbar mt"><button id="admShuffleTurns">🔀 Shuffle remaining picks</button></div>
     <div class="orderlist mt">${upcoming.map((e, i) => {
       const t = room.teams[e.teamId];
       return `<div class="orderrow">
@@ -2834,7 +2835,7 @@ function pickOrderHtml() {
   if (!pending.length) return "";
   return `<details class="mt"><summary style="cursor:pointer;font-weight:800">
     🎯 Pick order — agle ${pending.length} players (edit karo)</summary>
-    <div class="hostbar mt"><button id="admShuffle">🔀 Baqi order shuffle karo</button></div>
+    <div class="hostbar mt"><button id="admShuffle">🔀 Shuffle remaining order</button></div>
     <div class="orderlist mt">${pending.map((pl, i) => `<div class="orderrow">
       <span class="pos">${i + 1}</span>
       <span class="grow"><b>${esc(pl.name)}</b> <span class="muted small">${esc(pl.category)} · ${esc(pl.role)}</span></span>
@@ -2859,7 +2860,7 @@ function adminUnsoldBack() {
 }
 function adminEndRound() {
   const pending = playerList().filter(pl => pl.status === "pending");
-  if (!pending.length) return toast("Baqi player koi nahi");
+  if (!pending.length) return toast("No players remaining");
   if (!confirm("Round khatam kar dun? Baqi " + pending.length + " players unsold ho jayenge" +
     (room.settings.unsoldRound && room.auction.round === 1 ? ", phir Round 2 shuru hoga." : "."))) return;
   pending.forEach(pl => { pl.status = "unsold"; });
@@ -2888,7 +2889,7 @@ function adminBringNext(id) {
   }
   addLog("🎯 Admin: agla player " + pl.name + " hoga", "info");
   auctionSig = ""; commitAll(); render();
-  toast("Agla player: " + pl.name);
+  toast("Next player: " + pl.name);
 }
 function adminShuffleOrder() {
   const pending = playerList().filter(pl => pl.status === "pending");
@@ -2918,7 +2919,7 @@ function bindAdminPanel() {
     room.adminKey = genTeamKey();
     if (roomRef) roomRef.child("adminKey").set(room.adminKey);
     auctionSig = ""; render();
-    toast("Admin key ban gayi: " + room.adminKey);
+    toast("Admin key created: " + room.adminKey);
   };
   const aet = $("#admExportTeams"); if (aet) aet.onclick = exportTeamsCsv;
   const atb = $("#admAddTeam"); if (atb) atb.onclick = adminAddTeam;
@@ -2977,7 +2978,7 @@ const TEAM_COLORS = ["#1450a0", "#0a7a3d", "#c8102e", "#a67c00", "#5b2a86",
   "#00838f", "#ef6c00", "#4e342e", "#283593"];
 function adminAddTeam() {
   const teams = teamList();
-  if (teams.length >= 16) return toast("Zyada se zyada 16 teams ho sakti hain");
+  if (teams.length >= 16) return toast("Maximum 16 teams");
   let n = teams.length;
   while (room.teams["t" + n]) n++;
   const id = "t" + n;
@@ -3014,7 +3015,7 @@ function adminAddTime() {
   if (room.status === "paused") a.remainingMs = (a.remainingMs || 0) + 10000;
   else if (room.status === "live") a.timerEndsAt += 10000;
   else return;
-  commitAuction(); toast("⏱️ 10 second barha diye");
+  commitAuction(); toast("⏱️ Added 10 seconds");
 }
 function adminResetTimer() {
   const a = room.auction;
@@ -3035,7 +3036,7 @@ function adminReset() {
   auctionSig = "";
   if (mode === "solo") { startAuction(); commitAll(); render(); }
   else { room.status = "lobby"; stopLoops(); commitAll(); screen = "lobby"; render(); }
-  toast("Drafting reset ho gayi");
+  toast("Drafting reset");
 }
 function hostPauseToggle() {
   const a = room.auction;
@@ -3114,13 +3115,12 @@ function renderResults() {
     <div class="hero">
       <div class="eyebrow">${s.tournamentName ? "🏆 " + esc(s.tournamentName) + " · " : ""}DRAFTING COMPLETE</div>
       <h1>🏆 Draft complete — final squads!</h1>
-      <p>Saare rounds mukammal · ${sold.length} players picked · ${unsold.length} unsold
+      <p>All rounds complete · ${sold.length} players picked · ${unsold.length} unsold
       ${mode === "room" ? "· Room " + esc(roomCode) : ""}</p>
-      <p><span class="netpill on">🔒 Final squads lock hain</span> ${netPillHtml()}</p>
+      <p><span class="netpill on">🔒 Final squads are locked</span> ${netPillHtml()}</p>
     </div>
     ${countersHtml()}
     ${pickHistoryHtml()}
-    ${activityHtml()}
     ${sold.length && s.mode === "auction" ? `<div class="card"><h3>💰 Most expensive buys</h3>
       <ul class="squadlist">${sold.slice(0, 5).map(p => `
         <li><span><b>${esc(p.name)}</b> <span class="muted small">→ ${esc(room.teams[p.soldTo] ? room.teams[p.soldTo].name : "")}</span></span>
@@ -3146,14 +3146,14 @@ function renderResults() {
     ${unsold.length ? `<div class="card"><h3>❌ Unsold players (${unsold.length})</h3>
       <p class="sub">${unsold.map(p => esc(p.name)).join(", ")}</p></div>` : ""}
     ${spectator ? "" : `<div class="card">
-      <button class="btn btn-green" id="copySummary">📋 Summary copy karo (WhatsApp ke liye)</button>
-      <button class="btn btn-dark" id="exportSquadsBtn">📤 Squads CSV export</button>
+      <button class="btn btn-green" id="copySummary">📋 Copy summary (for WhatsApp)</button>
+      <button class="btn btn-dark" id="exportSquadsBtn">📤 Export squads CSV</button>
       <button class="btn btn-white" id="printBtn">🖨️ Print / PDF</button>
       <button class="btn btn-dark" id="homeBtn">🏠 Home</button>
-      ${isHost ? `<button class="btn btn-white" id="unlockBtn">🔓 Admin: squads unlock karo</button>` : ""}
+      ${isHost ? `<button class="btn btn-white" id="unlockBtn">🔓 Admin: unlock squads</button>` : ""}
     </div>`}`;
   const csb = $("#copySummary");
-  if (csb) csb.onclick = () => copyText(summaryText(), "Summary copy ho gayi");
+  if (csb) csb.onclick = () => copyText(summaryText(), "Summary copied");
   const esb = $("#exportSquadsBtn"); if (esb) esb.onclick = exportSquadsCsv;
   const prb = $("#printBtn"); if (prb) prb.onclick = () => window.print();
   const hmb = $("#homeBtn");
