@@ -396,6 +396,17 @@ let myTeamId = null;              // seat I own (null = spectator / not picked)
 let isHost = false;
 let soloMode = "pick";   // solo: pick (drafting) | auction
 let pendingKeyTeamId = null; // lobby: team whose key is being entered
+let pendingAutoJoin = null;  // share link se aya owner: {teamId, key}
+function teamJoinLink(t) {
+  const base = location.origin + location.pathname.replace(/admin\.html$/, "");
+  return base + "?room=" + roomCode + "&team=" + t.id + "&key=" + (t.key || "");
+}
+function shareTeamWhatsApp(t) {
+  const msg = "🏏 Drafting mein tumhari team tayyar hai!\nTeam: " + t.name +
+    "\nIs link par click karo, tumhari team khud khul jayegi:\n" + teamJoinLink(t) +
+    "\nApna naam aur team ka naam likh kar drafting start hone ka wait karo.";
+  window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+}
 let db = null, roomRef = null, serverOffset = 0;
 let tickInt = null, aiInt = null, lastTickSec = -1, flashUntil = 0, flashData = null;
 
@@ -920,6 +931,16 @@ function attachRoom(code) {
     const mySeat = teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat ? mySeat.id : null;
     if (mySeat) spectator = false;
+    if (pendingAutoJoin && room.status === "lobby" && !mySeat) {
+      const t = room.teams[pendingAutoJoin.teamId];
+      const keyOk = t && String(pendingAutoJoin.key).toUpperCase() ===
+        String(t.key || "").toUpperCase();
+      const teamId = pendingAutoJoin.teamId;
+      pendingAutoJoin = null;
+      if (keyOk && !t.ownerId) pickSeat(teamId);
+      else if (t && t.ownerId) toast("Ye team pehle se li hui hai");
+      else toast("❌ Link ki key ghalat hai — admin se naya link lo");
+    }
     if (isHost && val.pickRequest && room.settings.mode === "pick") {
       const pr = val.pickRequest;
       roomRef.child("pickRequest").set(null);
@@ -1071,6 +1092,19 @@ function renderLobby() {
         <button class="btn btn-dark mt" id="adminLoginBtn">Admin bano</button>
       </details>` : ""}
     </div>
+    ${myTeamId && !isHost ? `<div class="card">
+      <h3 style="margin-top:0">✏️ Apna naam aur team ka naam likho</h3>
+      <label class="fld">Tumhara naam</label>
+      <input type="text" id="ownerNameInput" placeholder="Apna naam" maxlength="24"
+        value="${esc((room.teams[myTeamId] || {}).ownerName === "Owner" ? "" :
+          (room.teams[myTeamId] || {}).ownerName || myName)}">
+      <label class="fld">Team ka naam</label>
+      <input type="text" id="ownerTeamNameInput" placeholder="Team ka naam" maxlength="32"
+        value="${esc((room.teams[myTeamId] || {}).name || "")}">
+      <button class="btn btn-green mt" id="saveOwnerNames">Save karo</button>
+      <p class="sub small mt">⏳ Naam save karke <b>drafting start hone ka wait karo</b> —
+      admin start karega to drafting yahin live chalegi, page band mat karna.</p>
+    </div>` : ""}
     ${isHost && !playerList().length ? `<div class="banner-warn" style="border-radius:14px;padding:14px;margin-bottom:14px">
       👥 <b>Room khali hai — sab tum add karo ge.</b> Sirf ek team hai, <b>➕ New team add karo</b> se baqi teams banao aur naam likho,
       aur <b>Players</b> section se apni list paste karke import karo (ya ek ek karke add karo).
@@ -1089,6 +1123,16 @@ function renderLobby() {
   const xk = $("#cancelKey");
   if (xk) xk.onclick = () => { pendingKeyTeamId = null; renderLobby(); };
   $("#leaveBtn").onclick = leaveRoom;
+  const son = $("#saveOwnerNames");
+  if (son) son.onclick = () => {
+    const ownerName = $("#ownerNameInput").value.trim();
+    const teamName = $("#ownerTeamNameInput").value.trim();
+    if (!ownerName) return toast("Apna naam likho");
+    if (!teamName) return toast("Team ka naam likho");
+    myName = ownerName; localStorage.setItem("dr_name", myName);
+    roomRef.child("teams/" + myTeamId).update({ name: teamName, ownerName });
+    toast("✅ Save ho gaya — drafting start hone ka wait karo");
+  };
   const alb = $("#adminLoginBtn");
   if (alb) alb.onclick = () => {
     const entered = ($("#adminKeyInput").value || "").trim().toUpperCase();
@@ -1684,7 +1728,9 @@ function adminPanelHtml(context) {
       <div class="owner">${t.isAI ? "🤖 AI Owner" : t.ownerId ? esc(t.ownerName || "Owner") : "Khali seat"}
         · ${fmt(t.purseLeft, s.currency)} · ${squadCount(t)}/${s.squadMax} pl · 🌍 ${t.overseas}/${s.overseasMax}
         ${mode === "room" ? `<br>🔑 Key: <b>${esc(t.key || "—")}</b>` : ""}</div></div>
-      ${mode === "room" ? `<button class="minibtn" data-copykey="${t.id}">Copy</button>
+      ${mode === "room" ? `<button class="minibtn" data-shareteam="${t.id}" title="WhatsApp par link + key share karo">📲 WhatsApp</button>
+      <button class="minibtn" data-copylink="${t.id}" title="Team join link copy karo">🔗 Link</button>
+      <button class="minibtn" data-copykey="${t.id}">Key copy</button>
       <button class="minibtn" data-regenkey="${t.id}" title="Nayi key banao">${t.key ? "♻️" : "Key banao"}</button>` : ""}
       ${mode === "room" && t.ownerId && t.id !== myTeamId ? `<button class="minibtn red" data-kick="${t.id}">Seat khali karo</button>` : ""}
       ${mode === "room" && !t.ownerId ? `<button class="minibtn" data-aitoggle="${t.id}">${t.isAI ? "AI hatao" : "🤖 AI lagao"}</button>` : ""}
@@ -1805,6 +1851,13 @@ function adminShuffleOrder() {
 }
 function bindAdminPanel() {
   app.querySelectorAll("[data-kick]").forEach(b => b.onclick = () => adminKick(b.dataset.kick));
+  app.querySelectorAll("[data-shareteam]").forEach(b => b.onclick = () => {
+    const t = room.teams[b.dataset.shareteam]; if (t) shareTeamWhatsApp(t);
+  });
+  app.querySelectorAll("[data-copylink]").forEach(b => b.onclick = () => {
+    const t = room.teams[b.dataset.copylink];
+    if (t) copyText(teamJoinLink(t), t.name + " ka join link copy ho gaya");
+  });
   app.querySelectorAll("[data-copykey]").forEach(b => b.onclick = () => {
     const t = room.teams[b.dataset.copykey];
     if (t) copyText(t.name + " key: " + (t.key || ""), t.name + " ki key copy ho gayi");
@@ -2040,7 +2093,14 @@ function render() {
   else if (screen === "soloPick") renderSoloPick();
   else renderLanding();
 }
-renderLanding();
+(function bootFromShareLink() {
+  const q = new URLSearchParams(location.search);
+  const code = q.get("room"), teamId = q.get("team"), key = q.get("key");
+  if (code && teamId && key && !IS_ADMIN_PAGE) {
+    pendingAutoJoin = { teamId, key };
+    joinRoom(code, false);
+  } else renderLanding();
+})();
 </script>
 </body>
 </html>
