@@ -274,18 +274,52 @@
   .delbtn { background: none; border: none; color: var(--red); font-size: 17px; cursor: pointer; padding: 2px 6px; }
   details.card summary { cursor: pointer; font-weight: 800; font-size: 16px; list-style: none; }
   details.card summary::-webkit-details-marker { display: none; }
-  .soldflash {
-    position: relative; overflow: hidden; text-align: center;
-    padding: 30px 10px; border-radius: 18px; margin-bottom: 14px; color: #fff;
-    background: linear-gradient(145deg, var(--green-deep), var(--green));
-    box-shadow: 0 12px 30px rgba(4,61,30,.35);
-  }
-  .soldflash .big { font-size: 34px; font-weight: 900; letter-spacing: .5px;
-    animation: popIn .45s cubic-bezier(.2,1.6,.4,1) both; position: relative; z-index: 2; }
-  .soldflash .to { font-size: 19px; font-weight: 800; color: #fff; margin-top: 6px;
-    animation: spinIn .8s cubic-bezier(.2,1.4,.4,1) both; position: relative; z-index: 2; }
-  .soldflash .by { font-size: 15px; color: var(--yellow); font-weight: 900; margin-top: 4px;
-    animation: popIn .6s .15s cubic-bezier(.2,1.6,.4,1) both; position: relative; z-index: 2; }
+  /* Bara bold pick overlay — sab screens par (admin/owner/Watch Live) */
+  .pickoverlay { position: fixed; inset: 0; z-index: 80; display: flex;
+    align-items: center; justify-content: center; padding: 18px;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(3,25,14,.42), rgba(3,25,14,.78));
+    animation: overlayIn .3s ease both, overlayOut .45s ease 2.35s both; }
+  @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes overlayOut { to { opacity: 0; visibility: hidden; } }
+  .pickcard { position: relative; overflow: hidden; text-align: center;
+    color: #fff; border-radius: 26px; padding: 40px 26px 36px;
+    width: min(700px, 94vw);
+    background: linear-gradient(150deg, var(--green-deep), var(--green));
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 0 0 3px rgba(255,255,255,.35);
+    animation: pickZoom .55s cubic-bezier(.16,1.6,.3,1) both; }
+  @keyframes pickZoom { from { transform: scale(.35) translateY(70px); opacity: 0; }
+    60% { transform: scale(1.06) translateY(0); opacity: 1; }
+    to { transform: scale(1) translateY(0); opacity: 1; } }
+  .pickcard .pk-label { font-size: clamp(15px, 3.5vw, 23px); font-weight: 900;
+    letter-spacing: 5px; color: var(--yellow); position: relative; z-index: 2;
+    animation: popIn .5s .1s cubic-bezier(.2,1.6,.4,1) both; }
+  .pickcard .pk-name { font-size: clamp(42px, 10vw, 90px); font-weight: 900;
+    line-height: 1.02; margin: 12px 0 8px; position: relative; z-index: 2;
+    text-shadow: 0 5px 26px rgba(0,0,0,.5);
+    animation: nameSlam .6s .15s cubic-bezier(.16,1.8,.3,1) both; }
+  @keyframes nameSlam { from { transform: scale(2.4); opacity: 0; letter-spacing: 10px; }
+    to { transform: scale(1); opacity: 1; letter-spacing: 0; } }
+  .pickcard .pk-sub { font-size: clamp(14px, 3vw, 20px); font-weight: 800;
+    opacity: .96; position: relative; z-index: 2;
+    animation: popIn .5s .35s cubic-bezier(.2,1.6,.4,1) both; }
+  .pickcard .pk-by { display: inline-block; margin-top: 18px; position: relative;
+    z-index: 2; font-size: clamp(24px, 6vw, 46px); font-weight: 900; color: #fff;
+    background: rgba(0,0,0,.30); border: 2.5px solid rgba(255,255,255,.6);
+    border-radius: 999px; padding: 10px 26px;
+    text-shadow: 0 3px 14px rgba(0,0,0,.45);
+    animation: bySlide .55s .45s cubic-bezier(.16,1.6,.3,1) both; }
+  @keyframes bySlide { from { transform: translateY(48px) scale(.7); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; } }
+  .confetti { position: absolute; top: -5%; width: 9px; height: 15px;
+    border-radius: 2px; pointer-events: none; z-index: 1;
+    animation: confFall 2.4s ease-in both; }
+  @keyframes confFall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateY(580px) rotate(680deg); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .pickoverlay, .pickcard, .pickcard *, .confetti {
+      animation-duration: .01s !important; animation-delay: 0s !important; } }
   @keyframes popIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes spinIn { from { transform: rotateY(540deg) scale(.5); opacity: 0; }
     to { transform: rotateY(0) scale(1); opacity: 1; } }
@@ -314,8 +348,8 @@
   body.cleanmode .hideclean { display: none !important; }
   body.spectator .hideclean { display: none !important; }
   body.cleanmode .turnbanner .tname-big { font-size: 44px; }
-  body.cleanmode .soldflash .big { font-size: 52px; }
-  body.cleanmode .soldflash .to { font-size: 30px; }
+  body.cleanmode .pickcard .pk-name { font-size: clamp(56px, 12vw, 120px); }
+  body.cleanmode .pickcard .pk-by { font-size: clamp(32px, 7vw, 60px); }
   .countchips { display: flex; flex-wrap: wrap; gap: 7px; }
   .modalwrap { position: fixed; inset: 0; background: rgba(3,20,10,.62);
     display: flex; align-items: center; justify-content: center;
@@ -447,7 +481,7 @@ const DEFAULT_PLAYERS = [
 ];
 const DEFAULT_SETTINGS = {
   tournamentName: "", purse: 50, squadMax: 16, squadMin: 11, overseasMax: 8,
-  timerSec: 15, currency: "Cr", aiFill: true, unsoldRound: true, mode: "pick",
+  timerSec: 15, pickWaitSec: 6, currency: "Cr", aiFill: true, unsoldRound: true, mode: "pick",
   draftRounds: [ { category: "Platinum", picks: 1 }, { category: "Diamond", picks: 2 },
     { category: "Gold", picks: 3 }, { category: "Silver", picks: 4 },
     { category: "Emerging", picks: 4 } ]
@@ -696,7 +730,7 @@ function advancePickTurn() {
       a.turnTeamId = null; a.pickIndex++; continue;
     }
     a.round = entry.round; a.category = entry.label || entry.category;
-    a.awaitingNext = false;
+    a.awaitingNext = false; a.waitEndsAt = 0;
     a.currentPlayerId = null; a.currentBid = 0; a.leadingTeamId = null; a.passedBy = {};
     a.timerEndsAt = nowMs() + room.settings.timerSec * 1000;
     auctionSig = ""; commitAll(); render(); return;
@@ -743,22 +777,26 @@ function applyPick(teamId, playerId) {
   room.lastSale = { playerId: pl.id, teamId: t.id, price: pl.base,
     pickIndex: room.auction.pickIndex };
   addLog("🎯 " + t.name + " ne " + pl.name + " pick kiya", "sold");
-  flashData = { big: "🎆 PICKED!", to: pl.name, by: t.name, color: t.color };
-  flashUntil = Date.now() + 2200; sndSold();
+  showFlash({ big: "🎆 PICKED!", to: pl.name, by: t.name, color: t.color,
+    sub: pl.category + " · " + pl.role + " · " +
+      (pl.local ? "🇵🇰 Local" : "🌍 Intl") });
+  sndSold();
   room.auction.pickIndex++;
   room.auction.turnTeamId = null;
   if (mode === "solo") {
     auctionSig = ""; commitAll(); render();
-    setTimeout(() => { if (room && room.status === "live") advancePickTurn(); }, 1400);
+    setTimeout(() => { if (room && room.status === "live") advancePickTurn(); },
+      pickWaitMs());
   } else {
     room.auction.awaitingNext = true;
+    scheduleNextPick();
     auctionSig = ""; commitAll(); render();
   }
   return true;
 }
 let pendingConfirmPick = null;
 function requestPick(playerId) {
-  if (!myTeamId) return;
+  if (spectator || !myTeamId) return;
   const pl = room.players[playerId], t = room.teams[myTeamId];
   if (!pl || !t) return;
   if (pl.status === "sold") {
@@ -790,7 +828,7 @@ function requestPick(playerId) {
   };
 }
 function sendPick(playerId) {
-  if (!myTeamId) return;
+  if (spectator || !myTeamId) return;
   if (mode === "solo" || isHost) { applyPick(myTeamId, playerId); return; }
   roomRef.child("pickRequest").set({ teamId: myTeamId, playerId,
     pickId: clientId + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
@@ -840,17 +878,19 @@ function settleCurrent() {
     cur.status = "sold"; cur.soldTo = team.id; cur.soldPrice = a.currentBid;
     room.lastSale = { playerId: cur.id, teamId: team.id, price: a.currentBid };
     addLog("🔨 " + cur.name + " → " + team.name + " for " + fmt(a.currentBid, curLabel), "sold");
-    flashData = { big: "🎆 SOLD!", to: cur.name + " · " + fmt(a.currentBid, curLabel), by: team.name, color: team.color };
+    showFlash({ big: "🎆 SOLD!", to: cur.name, by: team.name, color: team.color,
+      sub: fmt(a.currentBid, curLabel) + " · " + cur.category + " · " + cur.role });
     sndSold();
   } else {
     cur.status = "unsold";
     addLog("❌ " + cur.name + " unsold", "unsold");
-    flashData = { big: "❌ UNSOLD", to: cur.name };
+    showFlash({ big: "❌ UNSOLD", to: cur.name,
+      sub: cur.category + " · " + cur.role });
     sndUnsold();
   }
-  flashUntil = Date.now() + 1600;
   commitAll(); render();
-  setTimeout(() => { if (room && room.status === "live") advanceToNext(); }, 1700);
+  setTimeout(() => { if (room && room.status === "live") advanceToNext(); },
+    pickWaitMs());
 }
 function applyBid(teamId, amount) {
   const a = room.auction;
@@ -912,7 +952,7 @@ function aiStep() {
 }
 /* Bid entry point: solo = local, room = Firebase transaction */
 function placeBid(teamId) {
-  if (!canBid(teamId)) return;
+  if (spectator || !canBid(teamId)) return;
   const amount = nextBidAmount();
   if (mode === "solo") { applyBid(teamId, amount); render(); return; }
   const pid = room.auction.currentPlayerId;
@@ -933,6 +973,7 @@ function placeBid(teamId) {
   }, (err, committed) => { if (committed) sndBid(); });
 }
 function placePass(teamId) {
+  if (spectator) return;
   if (mode === "solo") {
     room.auction.passedBy[teamId] = true; render(); checkAllPassed(); return;
   }
@@ -1028,6 +1069,16 @@ function startLoops() {
   stopLoops();
   tickInt = setInterval(() => {
     if (!room || screen !== "auction") return;
+    if (room.status === "live" && room.settings.mode === "pick" &&
+        room.auction.awaitingNext) {
+      const leftW = (room.auction.waitEndsAt || 0) - nowMs();
+      const wt = $("#waitText");
+      if (wt) wt.textContent = "⏳ Next pick " +
+        Math.max(0, Math.ceil(leftW / 1000)) + " sec mein khud start hogi…";
+      if (leftW <= 0 && (mode === "solo" || isHost)) {
+        if (isHost) hostNextPick(); else advancePickTurn();
+      }
+    }
     const bar = $("#timerBar");
     if (room.status === "live" && (room.auction.currentPlayerId || room.auction.turnTeamId) && Date.now() >= flashUntil) {
       const total = room.settings.timerSec * 1000;
@@ -1294,7 +1345,7 @@ function startSolo(teamIdx) {
 }
 
 /* ---------------- Firebase rooms ---------------- */
-let spectator = false, lastLogT = 0, auctionSig = "";
+let spectator = false, watchMode = false, lastLogT = 0, auctionSig = "";
 let firebaseLoading = null;
 function loadScript(src) {
   return new Promise((resolve, reject) => {
@@ -1350,7 +1401,8 @@ function attachRoom(code) {
     room = normalizeRoom(local.room);
     isHost = !spectator && !ownerMode && room.hostId === clientId;
     pendingSync = !!local.pending;
-    const mySeat0 = teamList().find(t => t.ownerId === clientId);
+    const mySeat0 = watchMode ? null :
+      teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat0 ? mySeat0.id : null;
     if (room.status === "lobby") { screen = "lobby"; renderLobby(); }
     else if (room.status === "done") { screen = "results"; renderResults(); }
@@ -1375,8 +1427,10 @@ function attachRoom(code) {
     saveLocal();
     if (isHost) localStorage.setItem("dr_last_room", JSON.stringify({
       code, name: room.settings.tournamentName || "", t: Date.now() }));
-    const mySeat = teamList().find(t => t.ownerId === clientId);
+    const mySeat = watchMode ? null :
+      teamList().find(t => t.ownerId === clientId);
     myTeamId = mySeat ? mySeat.id : null;
+    if (watchMode) spectator = true;
     if (mySeat) { spectator = false; verifyShown = false; }
     if (pendingAutoJoin && !mySeat && !verifyShown) {
       const t = room.teams[pendingAutoJoin.teamId];
@@ -1397,25 +1451,30 @@ function attachRoom(code) {
         if (pr.teamId && pr.playerId) applyPick(pr.teamId, pr.playerId);
       }
     }
-    // Pick firework sab ki screen par (owners + audience)
+    // Pick animation sab ki screen par (admin + owners + Watch Live).
+    // Pehli snapshot par purani pick replay nahi hoti; us ke baad har nayi
+    // pick par animation chalti hai (pehli pick par bhi).
     const ls = room.lastSale;
     const lsKey = ls ? ls.playerId + ":" + ls.teamId + ":" + (ls.pickIndex ?? "") : "";
-    if (ls && lsKey !== lastSaleKey) {
-      const first = lastSaleKey === null;
+    let saleFlashed = false;
+    if (lastSaleKey === null) lastSaleKey = lsKey;
+    else if (ls && lsKey !== lastSaleKey) {
       lastSaleKey = lsKey;
-      if (!first && !isHost) {
+      if (!isHost) {
         const pl = room.players[ls.playerId], t = room.teams[ls.teamId];
         if (pl && t) {
-          flashData = { big: "🎆 PICKED!", to: pl.name, by: t.name, color: t.color };
-          flashUntil = Date.now() + 2200; sndSold();
+          showFlash({ big: "🎆 PICKED!", to: pl.name, by: t.name, color: t.color,
+            sub: pl.category + " · " + pl.role + " · " +
+              (pl.local ? "🇵🇰 Local" : "🌍 Intl") });
+          sndSold(); saleFlashed = true;
         }
       }
     }
-    // sale sounds/flash for non-host clients
+    // sale sounds/flash for non-host clients (unsold waghera)
     const top = room.log[0];
-    if (top && top.t > lastLogT && lastLogT !== 0 && (top.type === "sold" || top.type === "unsold")) {
-      flashData = { big: top.type === "sold" ? "🔨 SOLD!" : "❌ UNSOLD", to: top.text.replace(/^[🔨❌]\s*/, "") };
-      flashUntil = Date.now() + 1600;
+    if (!saleFlashed && top && top.t > lastLogT && lastLogT !== 0 && (top.type === "sold" || top.type === "unsold")) {
+      showFlash({ big: top.type === "sold" ? "🔨 SOLD!" : "❌ UNSOLD",
+        to: top.text.replace(/^[🔨❌]\s*/, "") }, 2000);
       if (top.type === "sold") sndSold(); else sndUnsold();
     }
     if (top) lastLogT = Math.max(lastLogT, top.t);
@@ -1426,7 +1485,8 @@ function attachRoom(code) {
 }
 function detachRoom() {
   if (roomRef) roomRef.off();
-  roomRef = null; roomCode = null; spectator = false; lastLogT = 0; auctionSig = "";
+  roomRef = null; roomCode = null; spectator = false; watchMode = false;
+  lastSaleKey = null; lastLogT = 0; auctionSig = "";
   stopLoops();
 }
 async function createRoom() {
@@ -1455,12 +1515,14 @@ async function joinRoom(code, watch) {
   if (!await ensureFirebase()) return toast("Net slow hai — dobara try karo");
   db.ref("rooms/" + code).once("value").then(snap => {
     if (!snap.exists()) return toast("Room nahi mila — code check karo");
-    spectator = !!watch;
+    spectator = !!watch; watchMode = !!watch;
+    if (watch) { ownerMode = false; pendingAutoJoin = null; }
     attachRoom(code);
     toast(watch ? "👀 Live drafting dekh rahe ho" : "Room join ho gaya");
   }).catch(e => toast("Join nahi hua: " + e.message));
 }
 function onPickClick(teamId) {
+  if (spectator) return;
   const t = room.teams[teamId];
   if (t && t.key && !isHost && t.ownerId !== clientId) {
     pendingKeyTeamId = teamId; renderLobby();
@@ -1470,7 +1532,7 @@ function onPickClick(teamId) {
   pickSeat(teamId);
 }
 function pickSeat(teamId) {
-  if (!roomRef || room.status !== "lobby") return;
+  if (spectator || !roomRef || room.status !== "lobby") return;
   myName = ($("#myName") ? $("#myName").value.trim() : myName) || myName;
   localStorage.setItem("dr_name", myName);
   // release my previous seat
@@ -1587,6 +1649,21 @@ function renderVerifyTeam(t) {
     toast("🏏 Welcome, " + t.name + "!");
   };
 }
+function teamsSquadsHtml() {
+  const s = room.settings;
+  return `<div class="card"><h3>🛡️ Saari teams — squads</h3>
+    ${teamList().map(t => `
+      <div class="seatrow" style="border:none;padding-bottom:2px">
+        <div class="badge sm" style="background:${t.color}">${initials(t.name)}</div>
+        <div class="grow"><div class="tname">${esc(t.name)}</div>
+        <div class="owner">${t.isAI ? "🤖 AI Owner" : esc(t.ownerName || "Owner ka intezar")}</div></div>
+        <b>${squadCount(t)}/${s.mode === "pick" ? planSquadSize() : s.squadMax} pl</b>
+      </div>
+      ${squadChipsHtml(t)}
+      <details><summary style="cursor:pointer" class="sub small">👀 ${esc(t.name)} ka poora squad dekho</summary>
+      ${squadHtml(t)}</details>`).join("")}
+  </div>`;
+}
 function renderLobby() {
   const s = room.settings;
   const keepScroll = window.scrollY;
@@ -1637,6 +1714,8 @@ function renderLobby() {
       <p class="sub small">Drafting start hote hi har team ki bari ka animated banner,
       pick par firework aur "Picked by" yahin aayega. Neeche teams, squads aur
       </p></div>` : ""}
+    ${spectator ? teamsSquadsHtml() + countersHtml() + allPlayersHtml() +
+      pickHistoryHtml() + activityHtml() : ""}
     ${myTeamId && !isHost ? allPlayersHtml() : ""}
     ${isHost ? wizardHeaderHtml() : ""}
     ${isHost && adminWizardStep === 2 ? shareStepHtml() : ""}
@@ -1777,6 +1856,8 @@ ${s.mode === "auction" ? `      <div><label class="fld">Purse per team</label>
         <input type="number" id="setTimer" value="${s.timerSec}" min="5"></div>` : ""}
 
     </div>
+    <label class="fld">⏳ Pick ke baad wait (seconds) — animation ke baad next pick</label>
+    <input type="number" id="setPickWait" value="${s.pickWaitSec == null ? 6 : s.pickWaitSec}" min="0" max="30">
     <label class="fld">🛡️ Kitni teams hain?</label>
     <input type="number" id="setTeamCount" value="${teamList().length}" min="2" max="16">
     <label class="fld">Drafting mode</label>
@@ -1916,6 +1997,8 @@ function bindHostSetup() {
       s.overseasMax = Math.max(0, parseInt($("#setOverseas").value) || 0);
       s.timerSec = Math.max(5, parseInt($("#setTimer").value) || 15);
     }
+    const pwInp = parseInt($("#setPickWait").value);
+    s.pickWaitSec = isFinite(pwInp) ? Math.max(0, Math.min(30, pwInp)) : 6;
     s.aiFill = false; s.unsoldRound = $("#setUnsold").checked;
     s.mode = $("#setMode").value === "pick" ? "pick" : "auction";
     s.tournamentName = $("#setTournament").value.trim();
@@ -2188,7 +2271,7 @@ function countersHtml() {
   const avail = {};
   playerList().filter(pl => pl.status === "pending")
     .forEach(pl => { avail[pl.category] = (avail[pl.category] || 0) + 1; });
-  return `<div class="card hideclean"><h3>🧮 Squad counter</h3>
+  return `<div class="card"><h3>🧮 Squad counter</h3>
     <div class="countchips">${teamList().map(t =>
       `<span class="pill" style="background:${t.color};color:#fff">
         ${esc(t.name)} ${squadCount(t)}/${size}</span>`).join("")}</div>
@@ -2200,14 +2283,13 @@ function countersHtml() {
 function pickHistoryHtml() {
   const hist = (room.pickHistory || []).slice().reverse();
   if (!hist.length) return "";
-  return `<div class="card hideclean"><h3>🧾 Pick history (${hist.length})</h3>
+  return `<div class="card"><h3>🧾 Pick history (${hist.length})</h3>
     <div class="logfeed">${hist.map(h =>
       `<div class="item"><b>Pick #${h.n}</b> · ${esc(h.round)} ·
        <b>${esc(h.playerName)}</b> → ${esc(h.teamName)} ·
        ${room.settings.mode === "auction" ? fmt(h.price, room.settings.currency) : ""}</div>`).join("")}</div></div>`;
 }
 function audienceToolsHtml() {
-  if (spectator) return "";
   if (spectator) return "";
   return `<div class="card hideclean" style="padding:12px 16px">
     <div class="hostbar">
@@ -2256,6 +2338,32 @@ function upNextHtml() {
     }).join("")}
   </div>`;
 }
+function pickWaitMs() {
+  const v = room && room.settings ? parseFloat(room.settings.pickWaitSec) : NaN;
+  return (isFinite(v) ? Math.max(0, Math.min(30, v)) : 6) * 1000;
+}
+function showFlash(data, ms) {
+  flashData = data; flashUntil = Date.now() + (ms || 2800);
+  const mine = flashData;
+  setTimeout(() => {
+    if (flashData === mine) {
+      flashData = null; flashUntil = 0; auctionSig = "";
+      if (screen === "auction") render();
+    }
+  }, ms || 2800);
+}
+/* Pick ke baad wait: waqt khatam hote hi next pick khud start (admin click
+   sirf wait pehle khatam karne ke liye hai) */
+function scheduleNextPick(ms) {
+  const idx = room.auction.pickIndex;
+  const wait = ms == null ? pickWaitMs() : ms;
+  room.auction.waitEndsAt = nowMs() + wait;
+  setTimeout(() => {
+    if (room && isHost && room.status === "live" &&
+        room.settings.mode === "pick" && room.auction.awaitingNext &&
+        room.auction.pickIndex === idx) hostNextPick();
+  }, wait);
+}
 function flashHtml() {
   if (!flashData) return "";
   const colors = ["#ffd23f", "#ff5e7a", "#4fc3f7", "#7CFC9A", "#ff9f43", "#e879f9"];
@@ -2268,13 +2376,20 @@ function flashHtml() {
       --dy:${Math.round(Math.sin(ang) * dist * .62)}px;
       animation-delay:${(i % 6) * 45}ms"></span>`;
   }
-  return `<div class="soldflash" ${flashData.color ?
-      `style="background:linear-gradient(145deg, ${flashData.color}, var(--green-deep))"` : ""}>
-    ${sparks}
-    <div class="big">${esc(flashData.big)}</div>
-    <div class="to">${esc(flashData.to)}</div>
-    ${flashData.by ? `<div class="by">✅ Picked by ${esc(flashData.by)}</div>` : ""}
-  </div>`;
+  let confetti = "";
+  for (let i = 0; i < 36; i++) {
+    confetti += `<span class="confetti" style="left:${(i * 37) % 100}%;
+      background:${colors[i % colors.length]};
+      animation-delay:${(i % 9) * 90}ms"></span>`;
+  }
+  return `<div class="pickoverlay"><div class="pickcard" ${flashData.color ?
+      `style="background:linear-gradient(150deg, ${flashData.color}, var(--green-deep))"` : ""}>
+    ${confetti}${sparks}
+    <div class="pk-label">${esc(flashData.big)}</div>
+    <div class="pk-name">${esc(flashData.to)}</div>
+    ${flashData.sub ? `<div class="pk-sub">${esc(flashData.sub)}</div>` : ""}
+    ${flashData.by ? `<div><span class="pk-by">✅ Picked by ${esc(flashData.by)}</span></div>` : ""}
+  </div></div>`;
 }
 function allPlayersHtml() {
   const s = room.settings;
@@ -2289,14 +2404,14 @@ function allPlayersHtml() {
     return (ra < 0 ? 9 : ra) - (rb < 0 ? 9 : rb) || a.localeCompare(b);
   });
   return `<div class="card"><h3>📋 Saare players (${playerList().length})</h3>
-    <div class="hideclean">
+    ${spectator ? "" : `<div class="hideclean">
     <input type="text" id="allSearch" placeholder="🔍 Player search karo…" class="mb">
     <div class="hostbar mb">
       <button data-allfilter="all">Sab players</button>
       <button data-allfilter="available">Available</button>
       <button data-allfilter="picked">Picked</button>
       ${myTeamId ? `<button data-allfilter="mine">⭐ Meri picks</button>` : ""}
-    </div></div>
+    </div></div>`}
     <div class="plist" style="max-height:520px">
     ${cats.map(cat => `<h4 class="mt">${esc(cat)} (${groups[cat].length})</h4>` +
       groups[cat].map(pl => {
@@ -2375,14 +2490,18 @@ function renderPickDraft() {
       <span style="float:right">${netPillHtml()}</span></div>` : ""}
     ${flashing ? flashHtml() : ""}
     ${audienceToolsHtml()}
-    ${a.awaitingNext && room.status === "live" ? `<div class="card" style="text-align:center">
+    ${a.awaitingNext && room.status === "live" ? (() => {
+      const nxt = a.seq ? a.seq[a.pickIndex] : null;
+      const nt = nxt ? room.teams[nxt.teamId] : null;
+      const wsec = Math.max(0, Math.ceil(((a.waitEndsAt || 0) - nowMs()) / 1000));
+      return `<div class="card" style="text-align:center">
       <div style="font-size:34px">⏳</div>
-      <h3>${isHost ? "Pick ho gayi — jab tayyar ho, next pick start karo" :
-        "Admin next pick start karega…"}</h3>
+      <h3>Pick ho gayi! ${nt ? "Agli bari: " + esc(nt.name) : ""}</h3>
+      <p class="sub" id="waitText">⏳ Next pick ${wsec} sec mein khud start hogi…</p>
       <p class="sub small">Tab tak squads aur baqi players neeche dekh sakte ho.</p>
       ${isHost ? `<button class="btn btn-green mt" id="nextPickBtn" style="font-size:17px;padding:16px">
-        ▶️ Next pick start karo</button>` : ""}
-    </div>` : ""}
+        ⏩ Wait khatam karo — next pick abhi start karo</button>` : ""}
+    </div>`; })() : ""}
     ${turnTeam ? `<div class="turnbanner ${turnChanged ? "animate" : ""}"
         style="background:linear-gradient(145deg, ${turnTeam.color}, var(--green-deep))">
         <div class="tsub">${myTurn ? "🎯 TUMHARI PICK HAI" : "🎯 AB PICK KI BARI"}</div>
@@ -2417,7 +2536,7 @@ function renderPickDraft() {
       ${squadHtml(myTeam)}
     </div>` : ""}
     <div class="card"><h3>${esc(curCat)} round ke players (${avail.filter(pl => pl.status === "pending").length} baqi)</h3>
-      <input type="text" id="pickSearch" placeholder="🔍 Player search karo…" class="mb">
+      ${spectator ? "" : `<input type="text" id="pickSearch" placeholder="🔍 Player search karo…" class="mb">`}
       <div class="plist" style="max-height:460px">
       ${avail.map(pl => {
         const picked = pl.status === "sold";
@@ -2454,7 +2573,7 @@ function renderPickDraft() {
     ${pickHistoryHtml()}
     <div>${allPlayersHtml()}</div>
     ${activityHtml()}
-    <div class="card hideclean"><h3>Pick log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
+    <div class="card"><h3>Pick log ${spectator ? "" : `<button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button>`}</h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
       </div>
@@ -2570,7 +2689,7 @@ function renderAuction() {
     </div>
     ${allPlayersHtml()}
     ${activityHtml()}
-    <div class="card"><h3>Sale log <button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button></h3>
+    <div class="card"><h3>Sale log ${spectator ? "" : `<button class="minibtn" id="exportLogBtn" style="float:right">📤 CSV</button>`}</h3>
       <div class="logfeed">${room.log.map(l =>
         `<div class="item">${esc(l.text)}</div>`).join("") || `<p class="sub small">Abhi kuch nahi hua</p>`}
       </div>
@@ -2612,7 +2731,7 @@ function adminPanelHtml(context) {
     ${context === "auction" ? `<h3 class="mt">${s.mode === "pick" ? "Pick control" : "Auction control"}</h3>
     ${room.settings.mode === "pick" && a.awaitingNext && room.status === "live" ?
       `<div class="hostbar"><button id="admNextPick" style="background:var(--green);color:#fff;border-color:var(--green)">
-        ▶️ Next pick start karo</button></div>` : ""}
+        ⏩ Wait khatam karo — next pick abhi start karo</button></div>` : ""}
     <div class="hostbar">
       <button id="pauseBtn">${room.status === "paused" ? "▶️ Resume" : "⏸️ Pause"}</button>
       <button id="skipBtn">${s.mode === "pick" ? "⏭️ Skip pick" : "⏭️ Skip player"}</button>
@@ -2902,25 +3021,32 @@ function hostPauseToggle() {
   const a = room.auction;
   if (room.status === "live") {
     a.remainingMs = Math.max(1000, a.timerEndsAt - nowMs());
+    if (a.awaitingNext)
+      a.waitRemainingMs = Math.max(0, (a.waitEndsAt || 0) - nowMs());
     room.status = "paused"; addLog("⏸️ Drafting paused by host", "info");
   } else if (room.status === "paused") {
     a.timerEndsAt = nowMs() + (a.remainingMs || room.settings.timerSec * 1000);
     room.status = "live"; addLog("▶️ Drafting resumed", "info");
+    if (a.awaitingNext && room.settings.mode === "pick")
+      scheduleNextPick(a.waitRemainingMs == null ? pickWaitMs()
+        : a.waitRemainingMs);
   }
   auctionSig = ""; commitAll(); render();
 }
 function hostNextPick() {
   if (!isHost || room.status !== "live" || room.settings.mode !== "pick") return;
-  room.auction.awaitingNext = false;
+  room.auction.awaitingNext = false; room.auction.waitEndsAt = 0;
   auctionSig = ""; advancePickTurn();
 }
 function hostSkip() {
   if (room.status !== "live" && room.status !== "paused") return;
   if (room.settings.mode === "pick") {
+    if (room.auction.awaitingNext) { hostNextPick(); return; }
     const t = room.teams[room.auction.turnTeamId];
     addLog("⏭️ Admin ne " + (t ? t.name : "") + " ki pick skip kar di", "info");
     room.status = "live"; room.auction.pickIndex++;
     room.auction.turnTeamId = null; room.auction.awaitingNext = true;
+    scheduleNextPick();
     auctionSig = ""; commitAll(); render(); return;
   }
   room.status = "live";
@@ -2997,17 +3123,19 @@ function renderResults() {
     }).join("")}
     ${unsold.length ? `<div class="card"><h3>❌ Unsold players (${unsold.length})</h3>
       <p class="sub">${unsold.map(p => esc(p.name)).join(", ")}</p></div>` : ""}
-    <div class="card">
+    ${spectator ? "" : `<div class="card">
       <button class="btn btn-green" id="copySummary">📋 Summary copy karo (WhatsApp ke liye)</button>
       <button class="btn btn-dark" id="exportSquadsBtn">📤 Squads CSV export</button>
       <button class="btn btn-white" id="printBtn">🖨️ Print / PDF</button>
       <button class="btn btn-dark" id="homeBtn">🏠 Home</button>
       ${isHost ? `<button class="btn btn-white" id="unlockBtn">🔓 Admin: squads unlock karo</button>` : ""}
-    </div>`;
-  $("#copySummary").onclick = () => copyText(summaryText(), "Summary copy ho gayi");
-  $("#exportSquadsBtn").onclick = exportSquadsCsv;
-  $("#printBtn").onclick = () => window.print();
-  $("#homeBtn").onclick = () => { detachRoom(); renderLanding(); };
+    </div>`}`;
+  const csb = $("#copySummary");
+  if (csb) csb.onclick = () => copyText(summaryText(), "Summary copy ho gayi");
+  const esb = $("#exportSquadsBtn"); if (esb) esb.onclick = exportSquadsCsv;
+  const prb = $("#printBtn"); if (prb) prb.onclick = () => window.print();
+  const hmb = $("#homeBtn");
+  if (hmb) hmb.onclick = () => { detachRoom(); renderLanding(); };
   const ub = $("#unlockBtn");
   if (ub) ub.onclick = () => {
     if (!confirm("⚠️ Squads unlock kar dun? Drafting dobara khul jayegi.")) return;
